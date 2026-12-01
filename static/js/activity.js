@@ -1,0 +1,97 @@
+// Registro attività (solo admin): accessi, credenziali e operazioni sui file
+
+const ACTIVITY_EVENTS = {
+    login_ok:            { icon: '🔓', label: 'Accesso',               group: 'access' },
+    login_fail:          { icon: '⛔', label: 'Accesso fallito',       group: 'access' },
+    ip_blocked:          { icon: '🚫', label: 'IP bloccato',           group: 'access' },
+    logout:              { icon: '🚪', label: 'Uscita',                group: 'access' },
+    credentials_created: { icon: '🔑', label: 'Credenziali create',    group: 'credentials' },
+    credentials_revoked: { icon: '🗝️', label: 'Credenziali revocate',  group: 'credentials' },
+    upload:              { icon: '⬆️', label: 'File caricato',         group: 'files' },
+    upload_overwrite:    { icon: '♻️', label: 'File sovrascritto',     group: 'files' },
+    mkdir:               { icon: '📁', label: 'Cartella creata',       group: 'files' },
+    rename:              { icon: '✏️', label: 'Rinominato',            group: 'files' },
+    move:                { icon: '📦', label: 'Spostato',              group: 'files' },
+    delete:              { icon: '🗑️', label: 'Eliminato',             group: 'files' },
+};
+
+// Eventi da evidenziare in rosso
+const ACTIVITY_ALERTS = ['login_fail', 'ip_blocked', 'delete'];
+
+let activityEntries = [];
+
+async function openActivityModal() {
+    toggleSidebar(false);
+    const modal = document.getElementById('activityModal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    await loadActivity();
+}
+
+function closeActivityModal() {
+    const modal = document.getElementById('activityModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+}
+
+async function loadActivity() {
+    const list = document.getElementById('activityList');
+    list.innerHTML = `<div class="text-xs text-purple-400/60 p-4 text-center">Caricamento registro...</div>`;
+    const res = await apiFetch('/_activity?limit=500');
+    if (!res.ok) {
+        list.innerHTML = `<div class="text-sm text-rose-300 p-4 text-center">Impossibile caricare il registro.</div>`;
+        return;
+    }
+    activityEntries = await res.json();
+    renderActivity();
+}
+
+function formatActivityTime(ts) {
+    return new Date(ts * 1000).toLocaleString('it-IT', {
+        day: '2-digit', month: '2-digit', year: 'numeric',
+        hour: '2-digit', minute: '2-digit', second: '2-digit'
+    });
+}
+
+function renderActivity() {
+    const list = document.getElementById('activityList');
+    const filter = document.getElementById('activityFilter').value;
+    const entries = activityEntries.filter(e => {
+        const info = ACTIVITY_EVENTS[e.event];
+        return filter === 'all' || (info && info.group === filter);
+    });
+
+    if (entries.length === 0) {
+        list.innerHTML = `<div class="text-sm text-purple-400/60 p-6 text-center">Nessuna attività registrata.</div>`;
+        return;
+    }
+
+    list.innerHTML = entries.map(e => {
+        const info = ACTIVITY_EVENTS[e.event] || { icon: '•', label: e.event };
+        const isAlert = ACTIVITY_ALERTS.includes(e.event);
+        const who = e.user
+            ? `${escapeHtml(e.user)}${e.role === 'guest' ? ' <span class="text-fuchsia-300/80">(ospite)</span>' : ''}`
+            : '<span class="text-purple-400/50">sconosciuto</span>';
+        return `
+            <div class="flex items-start space-x-3 px-3 py-2.5 rounded-lg border ${isAlert ? 'border-rose-500/30 bg-rose-950/20' : 'border-purple-900/40 bg-[#0a0510]/60'}">
+                <span class="text-lg shrink-0 leading-6">${info.icon}</span>
+                <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-baseline justify-between gap-x-3">
+                        <span class="text-sm font-medium ${isAlert ? 'text-rose-200' : 'text-purple-100'}">${escapeHtml(info.label)}</span>
+                        <span class="text-[11px] text-purple-400/60 tabular-nums">${formatActivityTime(e.ts)}</span>
+                    </div>
+                    ${e.details ? `<div class="text-xs text-purple-200/80 break-all mt-0.5">${escapeHtml(e.details)}</div>` : ''}
+                    <div class="text-[11px] text-purple-400/60 mt-0.5">👤 ${who} · 🌐 ${escapeHtml(e.ip || '-')}</div>
+                </div>
+            </div>`;
+    }).join('');
+}
+
+// Voce del menù laterale, subito sotto "File Condivisi"
+function createActivityNavItem() {
+    const btn = document.createElement('button');
+    btn.className = "w-full flex items-center px-3.5 py-2.5 rounded-lg text-sm font-medium transition text-left text-purple-200/80 hover:bg-purple-900/40 hover:text-white border border-transparent space-x-3";
+    btn.innerHTML = `<span class="text-lg shrink-0">📜</span><span class="truncate">Registro attività</span>`;
+    btn.onclick = openActivityModal;
+    return btn;
+}

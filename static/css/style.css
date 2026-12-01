@@ -1,0 +1,47 @@
+/* Stili personalizzati (il resto della grafica usa le classi Tailwind nell'HTML) */
+
+/* Le card dei file non devono selezionare testo né aprire il menu di sistema al tocco prolungato */
+.file-card {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
+}
+
+/* Immagine di sfondo: fissa, centrata e leggermente trasparente sopra il colore di base.
+   'screen' rende invisibile il nero dell'immagine, così resta visibile solo la manta. */
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: url("/_static/img/background.png") center / contain no-repeat;
+    opacity: 0.18;
+    mix-blend-mode: screen;
+    pointer-events: none;
+}
+
+/* Stellina dei preferiti: colore #8e2fa1 con un leggero alone chiaro per restare visibile sullo sfondo scuro */
+.fav-star,
+.fav-star-inline {
+    color: #8e2fa1;
+    filter: drop-shadow(0 0 1px rgba(233, 213, 255, 0.9));
+    pointer-events: none;
+    flex-shrink: 0;
+}
+
+/* Sulle card: in alto a destra */
+.fav-star {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    width: 1.35rem;
+    height: 1.35rem;
+}
+
+/* Nel menù laterale: accanto al nome */
+.fav-star-inline {
+    width: 1rem;
+    height: 1rem;
+    margin-left: 0.5rem;
+}

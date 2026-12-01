@@ -1,6 +1,7 @@
 import os
 import hmac
 import json
+import mimetypes
 import time
 import shutil
 import hashlib
@@ -21,7 +22,11 @@ os.makedirs(SHARED_DIR, exist_ok=True)
 TOKENS_FILE = os.path.join(BASE_DIR, ".temp_tokens.json")
 SECRET_FILE = os.path.join(BASE_DIR, ".session_secret")
 
-SYSTEM_FILES = {"index.html", "cloud.py", "start.sh", "MyPersonalLogo.png", ".temp_tokens.json", ".session_secret"}
+# Interfaccia web (HTML, CSS, JS, immagini): cartella nascosta dall'elenco dei file del cloud
+STATIC_DIR = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static"))
+STATIC_URL_PREFIX = "/_static/"
+
+SYSTEM_FILES = {"index.html", "cloud.py", "start.sh", ".temp_tokens.json", ".session_secret"}
 
 # CREDENZIALI ADMIN
 AUTH_USER = os.environ.get("CLOUD_USER", "admin")
@@ -69,82 +74,113 @@ def save_temp_tokens(tokens):
 TEMP_TOKENS = load_temp_tokens()
 
 
-LOGIN_HTML = """<!DOCTYPE html>
-<html lang="it" class="dark">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Accedi - My Personal Cloud</title>
-    <link rel="icon" type="image/png" href="/MyPersonalLogo.png">
-    <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-[#0d0714] text-purple-50 min-h-screen flex items-center justify-center p-4 font-sans">
-    <div class="w-full max-w-sm bg-[#160c24] border border-purple-800/60 rounded-2xl p-6 sm:p-8 shadow-2xl shadow-purple-950/60">
-        <div class="flex flex-col items-center text-center mb-6">
-            <img src="/MyPersonalLogo.png" alt="Logo" class="w-14 h-14 object-contain rounded-xl mb-3">
-            <h1 class="text-xl font-bold text-purple-100 tracking-tight">My Personal Cloud</h1>
-            <p class="text-xs text-purple-300/60 mt-1">Inserisci le tue credenziali per continuare</p>
-        </div>
+# --- REGISTRO ATTIVITÀ (consultabile solo dall'admin) ---
+# Una riga JSON per evento; il file inizia con "." quindi è nascosto e non scaricabile
+ACTIVITY_FILE = os.path.join(BASE_DIR, ".activity_log.jsonl")
+ACTIVITY_LOCK = threading.Lock()
+ACTIVITY_MAX_BYTES = 2 * 1024 * 1024  # oltre 2 MB il registro viene accorciato...
+ACTIVITY_KEEP_LINES = 5000            # ...tenendo gli ultimi 5000 eventi
 
-        <form id="loginForm" class="space-y-4">
-            <div>
-                <label class="block text-xs font-medium text-purple-300/80 mb-1">Username</label>
-                <input type="text" id="username" required autocomplete="username"
-                       class="w-full bg-[#0a0510] border border-purple-800/70 focus:border-violet-500 focus:outline-none rounded-lg px-3.5 py-2.5 text-sm text-purple-100">
-            </div>
-            <div>
-                <label class="block text-xs font-medium text-purple-300/80 mb-1">Password</label>
-                <input type="password" id="password" required autocomplete="current-password"
-                       class="w-full bg-[#0a0510] border border-purple-800/70 focus:border-violet-500 focus:outline-none rounded-lg px-3.5 py-2.5 text-sm text-purple-100">
-            </div>
 
-            <div id="errorBox" class="hidden text-xs text-rose-300 bg-rose-950/60 border border-rose-500/40 rounded-lg p-2.5 text-center"></div>
+def log_activity(event, username, role, ip, details=""):
+    entry = {
+        "ts": int(time.time()),
+        "event": event,
+        "user": str(username or "")[:64],
+        "role": role or "",
+        "ip": ip or "",
+        "details": details,
+    }
+    line = json.dumps(entry, ensure_ascii=False) + "\n"
+    with ACTIVITY_LOCK:
+        try:
+            with open(ACTIVITY_FILE, "a", encoding="utf-8") as f:
+                f.write(line)
+            if os.path.getsize(ACTIVITY_FILE) > ACTIVITY_MAX_BYTES:
+                with open(ACTIVITY_FILE, "r", encoding="utf-8") as f:
+                    lines = f.readlines()[-ACTIVITY_KEEP_LINES:]
+                with open(ACTIVITY_FILE, "w", encoding="utf-8") as f:
+                    f.writelines(lines)
+        except OSError as e:
+            print(f"[AVVISO] Impossibile scrivere il registro attività: {e}")
 
-            <button type="submit" id="submitBtn"
-                    class="w-full bg-violet-600 hover:bg-violet-500 text-white font-medium text-sm py-2.5 rounded-lg transition shadow-md shadow-violet-950">
-                Accedi
-            </button>
-        </form>
-    </div>
 
-    <script>
-        document.getElementById('loginForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const btn = document.getElementById('submitBtn');
-            const errBox = document.getElementById('errorBox');
-            errBox.classList.add('hidden');
-            btn.disabled = true;
-            btn.innerText = 'Accesso in corso...';
+def read_activity(limit):
+    """Ultimi `limit` eventi, dal più recente."""
+    with ACTIVITY_LOCK:
+        try:
+            with open(ACTIVITY_FILE, "r", encoding="utf-8") as f:
+                lines = f.readlines()[-limit:]
+        except OSError:
+            return []
+    entries = []
+    for line in reversed(lines):
+        try:
+            entries.append(json.loads(line))
+        except ValueError:
+            continue
+    return entries
 
-            try {
-                const res = await fetch('/_login', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        username: document.getElementById('username').value.trim(),
-                        password: document.getElementById('password').value
-                    })
-                });
 
-                if (res.ok) {
-                    window.location.href = '/';
-                } else {
-                    const data = await res.json().catch(() => ({}));
-                    errBox.innerText = data.error || 'Credenziali non valide.';
-                    errBox.classList.remove('hidden');
-                }
-            } catch (err) {
-                errBox.innerText = 'Errore di connessione al server.';
-                errBox.classList.remove('hidden');
-            } finally {
-                btn.disabled = false;
-                btn.innerText = 'Accedi';
-            }
-        });
-    </script>
-</body>
-</html>
-"""
+# --- PREFERITI (solo admin) ---
+# Salvati come percorsi relativi alla root dell'admin, es. "/Documenti/foto.jpg"
+FAVORITES_FILE = os.path.join(BASE_DIR, ".favorites.json")
+FAV_LOCK = threading.Lock()
+
+
+def load_favorites():
+    try:
+        with open(FAVORITES_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return [p for p in data if isinstance(p, str)]
+    except Exception:
+        return []
+
+
+def save_favorites():
+    """Da chiamare tenendo FAV_LOCK."""
+    try:
+        with open(FAVORITES_FILE, "w", encoding="utf-8") as f:
+            json.dump(FAVORITES, f)
+    except Exception as e:
+        print(f"[AVVISO] Impossibile salvare i preferiti: {e}")
+
+
+FAVORITES = load_favorites()
+
+
+def admin_rel(target):
+    """Percorso reale su disco -> percorso web relativo alla root dell'admin."""
+    return "/" + os.path.relpath(target, BASE_DIR).replace(os.sep, "/")
+
+
+def favorites_snapshot():
+    with FAV_LOCK:
+        return set(FAVORITES)
+
+
+def favorites_rename(old_target, new_target):
+    """Aggiorna i preferiti quando un elemento (o una cartella che li contiene) viene spostato o rinominato."""
+    old, new = admin_rel(old_target), admin_rel(new_target)
+    with FAV_LOCK:
+        changed = False
+        for i, p in enumerate(FAVORITES):
+            if p == old or p.startswith(old + "/"):
+                FAVORITES[i] = new + p[len(old):]
+                changed = True
+        if changed:
+            save_favorites()
+
+
+def favorites_remove(target):
+    """Toglie dai preferiti un elemento eliminato (e tutto ciò che conteneva)."""
+    old = admin_rel(target)
+    with FAV_LOCK:
+        kept = [p for p in FAVORITES if p != old and not p.startswith(old + "/")]
+        if len(kept) != len(FAVORITES):
+            FAVORITES[:] = kept
+            save_favorites()
+
 
 
 def create_session_cookie(role, username, expires_at):
@@ -211,6 +247,12 @@ class CloudHandler(SimpleHTTPRequestHandler):
         if xff:
             return xff.split(",")[0].strip()
         return self.client_address[0]
+
+    def audit(self, event, session=None, details="", username=None, role=None):
+        """Registra un evento nel registro attività."""
+        if session:
+            username, role = session["username"], session["role"]
+        log_activity(event, username, role, self.get_client_ip(), details)
 
     def is_ip_blocked(self, ip):
         now = time.time()
@@ -307,6 +349,37 @@ class CloudHandler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def send_static(self, rel_path):
+        """Serve un file dell'interfaccia (cartella static/), senza bisogno di login."""
+        target = os.path.realpath(os.path.join(STATIC_DIR, rel_path))
+        if not target.startswith(STATIC_DIR + os.sep) or not os.path.isfile(target):
+            self.send_error(404)
+            return
+        try:
+            with open(target, "rb") as f:
+                body = f.read()
+        except OSError:
+            self.send_error(500)
+            return
+        ctype = mimetypes.guess_type(target)[0] or "application/octet-stream"
+        if ctype.startswith("text/") or ctype.endswith("javascript"):
+            ctype += "; charset=utf-8"
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        # 'no-cache': il browser ricontrolla sempre, così le modifiche si vedono subito
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def send_page(self, filename):
+        try:
+            with open(os.path.join(STATIC_DIR, filename), "r", encoding="utf-8") as f:
+                self.send_html(f.read())
+        except OSError:
+            self.send_error(500)
+
     def get_root_for_role(self, role):
         return BASE_DIR if role == "admin" else SHARED_DIR
 
@@ -320,7 +393,7 @@ class CloudHandler(SimpleHTTPRequestHandler):
 
     def is_protected_item(self, target, root_dir, role):
         name = os.path.basename(target)
-        if target == root_dir or name in SYSTEM_FILES:
+        if target == root_dir or name in SYSTEM_FILES or target == STATIC_DIR:
             return True
         if role == "admin" and target == SHARED_DIR:
             return True
@@ -333,6 +406,9 @@ class CloudHandler(SimpleHTTPRequestHandler):
 
         # Logout rapido via GET con redirect 302
         if parsed.path == "/_logout":
+            logout_session = self.get_session()
+            if logout_session:
+                self.audit("logout", logout_session)
             self.send_response(302)
             self.send_header("Set-Cookie", "cloud_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0")
             self.send_header("Location", "/")
@@ -340,9 +416,9 @@ class CloudHandler(SimpleHTTPRequestHandler):
             self.end_headers()
             return
 
-        # Logo pubblico per la schermata di login
-        if req_rel == "MyPersonalLogo.png":
-            super().do_GET()
+        # File dell'interfaccia (CSS, JS, logo): pubblici, servono anche alla pagina di login
+        if parsed.path.startswith(STATIC_URL_PREFIX):
+            self.send_static(urllib.parse.unquote(parsed.path[len(STATIC_URL_PREFIX):]))
             return
 
         if req_base in {"cloud.py", "start.sh"} or req_base.startswith("."):
@@ -353,7 +429,7 @@ class CloudHandler(SimpleHTTPRequestHandler):
 
         if not session:
             if parsed.path in {"/", "/index.html", "/login"}:
-                self.send_html(LOGIN_HTML)
+                self.send_page("login.html")
             else:
                 self.send_json({"error": "Non autenticato"}, status=401)
             return
@@ -380,17 +456,19 @@ class CloudHandler(SimpleHTTPRequestHandler):
                 return
 
             items = []
+            favs = favorites_snapshot() if role == "admin" else set()
             try:
                 with os.scandir(target) as entries:
                     for entry in entries:
                         name = entry.name
-                        if name.startswith(".") or name in SYSTEM_FILES:
+                        if name.startswith(".") or name in SYSTEM_FILES or os.path.realpath(entry.path) == STATIC_DIR:
                             continue
                         is_dir = entry.is_dir()
                         items.append({
                             "name": name,
                             "is_dir": is_dir,
-                            "is_shared_root": (role == "admin" and is_dir and name == SHARED_FOLDER_NAME and target == BASE_DIR)
+                            "is_shared_root": (role == "admin" and is_dir and name == SHARED_FOLDER_NAME and target == BASE_DIR),
+                            "is_favorite": admin_rel(os.path.join(target, name)) in favs
                         })
             except OSError:
                 self.send_error(500)
@@ -411,9 +489,11 @@ class CloudHandler(SimpleHTTPRequestHandler):
                 return
 
             results = []
+            favs = favorites_snapshot() if role == "admin" else set()
             if query:
                 for root, dirs, files in os.walk(target):
-                    dirs[:] = [d for d in dirs if not d.startswith(".")]
+                    dirs[:] = [d for d in dirs if not d.startswith(".")
+                               and os.path.realpath(os.path.join(root, d)) != STATIC_DIR]
 
                     for d in dirs:
                         if query in d.lower():
@@ -423,7 +503,8 @@ class CloudHandler(SimpleHTTPRequestHandler):
                                 "name": d,
                                 "is_dir": True,
                                 "path": web_p,
-                                "is_shared_root": (role == "admin" and os.path.realpath(full_p) == SHARED_DIR)
+                                "is_shared_root": (role == "admin" and os.path.realpath(full_p) == SHARED_DIR),
+                                "is_favorite": admin_rel(full_p) in favs
                             })
 
                     for f in files:
@@ -436,21 +517,50 @@ class CloudHandler(SimpleHTTPRequestHandler):
                                 "name": f,
                                 "is_dir": False,
                                 "path": web_p,
-                                "is_shared_root": False
+                                "is_shared_root": False,
+                                "is_favorite": admin_rel(full_p) in favs
                             })
 
             results.sort(key=lambda x: (not x["is_shared_root"], not x["is_dir"], x["name"].lower()))
             self.send_json(results)
             return
 
+        if parsed.path == "/_activity":
+            if role != "admin":
+                self.send_error(403)
+                return
+            params = urllib.parse.parse_qs(parsed.query)
+            try:
+                limit = max(1, min(2000, int(params.get("limit", ["500"])[0])))
+            except ValueError:
+                limit = 500
+            self.send_json(read_activity(limit))
+            return
+
+        if parsed.path == "/_favorites":
+            if role != "admin":
+                self.send_error(403)
+                return
+            result = []
+            with FAV_LOCK:
+                existing = []
+                for p in FAVORITES:
+                    full_p = os.path.join(BASE_DIR, p.lstrip("/"))
+                    if os.path.exists(full_p):
+                        existing.append(p)
+                        result.append({"name": os.path.basename(p), "path": p, "is_dir": os.path.isdir(full_p)})
+                # Ripulisce i preferiti di elementi spariti (es. cancellati fuori dal cloud)
+                if len(existing) != len(FAVORITES):
+                    FAVORITES[:] = existing
+                    save_favorites()
+            result.sort(key=lambda x: (not x["is_dir"], x["name"].lower()))
+            self.send_json(result)
+            return
+
         # La pagina principale non deve mai finire in cache: altrimenti dopo il logout
         # il browser mostra la vecchia index.html invece del login (loop di refresh)
         if req_rel in {"", "index.html"}:
-            try:
-                with open(os.path.join(BASE_DIR, "index.html"), "r", encoding="utf-8") as f:
-                    self.send_html(f.read())
-            except OSError:
-                self.send_error(500)
+            self.send_page("index.html")
             return
 
         if role == "guest" and req_rel not in {"", "index.html"}:
@@ -489,6 +599,7 @@ class CloudHandler(SimpleHTTPRequestHandler):
             if (secrets.compare_digest(username.encode("utf-8"), AUTH_USER.encode("utf-8")) and
                 secrets.compare_digest(password.encode("utf-8"), AUTH_PASS.encode("utf-8"))):
                 self.reset_attempts(client_ip)
+                self.audit("login_ok", username=username, role="admin")
                 exp = time.time() + ADMIN_SESSION_TTL
                 token = create_session_cookie("admin", username, exp)
                 self.send_json(
@@ -513,6 +624,7 @@ class CloudHandler(SimpleHTTPRequestHandler):
             # Fuori dal lock: reset_attempts() riacquisisce AUTH_LOCK (Lock non rientrante)
             if guest_ok:
                 self.reset_attempts(client_ip)
+                self.audit("login_ok", username=username, role="guest")
                 exp = guest_data["expires_at"]
                 ttl = max(1, int(exp - now))
                 token = create_session_cookie("guest", username, exp)
@@ -523,8 +635,10 @@ class CloudHandler(SimpleHTTPRequestHandler):
                 return
 
             self.register_failed_attempt(client_ip)
+            self.audit("login_fail", username=username)
             blocked, remaining = self.is_ip_blocked(client_ip)
             if blocked:
+                self.audit("ip_blocked", details=f"Bloccato per {BLOCK_DURATION // 60} minuti dopo {MAX_ATTEMPTS} tentativi")
                 self.send_json(
                     {"error": f"Troppi tentativi errati. Bloccato per {BLOCK_DURATION // 60} minuti."},
                     status=429
@@ -561,12 +675,33 @@ class CloudHandler(SimpleHTTPRequestHandler):
                 save_temp_tokens(TEMP_TOKENS)
 
             print(f"[CONDIVISIONE] Create credenziali temporanee '{guest_user}' valide per 1 ora.")
+            self.audit("credentials_created", session, f"{guest_user} (valide 1 ora)")
             self.send_json({
                 "username": guest_user,
                 "password": guest_pass,
                 "expires_in": TEMP_TTL,
                 "folder": SHARED_FOLDER_NAME
             })
+            return
+
+        if parsed.path == "/_favorite":
+            if role != "admin":
+                self.send_error(403)
+                return
+            body = self.read_json_body()
+            make_fav = bool(body.get("favorite", True))
+            with FAV_LOCK:
+                for rel_path in body.get("paths", []):
+                    target, root_dir = self.resolve_user_path(rel_path, role)
+                    if not target or self.is_protected_item(target, root_dir, role) or not os.path.exists(target):
+                        continue
+                    p = admin_rel(target)
+                    if make_fav and p not in FAVORITES:
+                        FAVORITES.append(p)
+                    elif not make_fav and p in FAVORITES:
+                        FAVORITES.remove(p)
+                save_favorites()
+            self.send_json({"status": "ok"})
             return
 
         if parsed.path == "/_revoke_tokens":
@@ -577,6 +712,7 @@ class CloudHandler(SimpleHTTPRequestHandler):
                 TEMP_TOKENS.clear()
                 save_temp_tokens(TEMP_TOKENS)
             print("[CONDIVISIONE] Tutte le credenziali temporanee sono state revocate.")
+            self.audit("credentials_revoked", session, "Tutte le credenziali temporanee")
             self.send_json({"status": "revoked"})
             return
 
@@ -595,6 +731,8 @@ class CloudHandler(SimpleHTTPRequestHandler):
                         shutil.rmtree(target)
                     else:
                         os.remove(target)
+                    favorites_remove(target)
+                    self.audit("delete", session, admin_rel(target))
                     deleted.append(rel_path)
 
             self.send_json({"deleted": deleted})
@@ -629,6 +767,8 @@ class CloudHandler(SimpleHTTPRequestHandler):
                     continue
 
                 shutil.move(src_target, final_dest)
+                favorites_rename(src_target, final_dest)
+                self.audit("move", session, f"{admin_rel(src_target)} → {admin_rel(dest_dir)}")
                 moved.append(src_rel)
 
             self.send_json({"moved": moved, "errors": errors})
@@ -653,6 +793,8 @@ class CloudHandler(SimpleHTTPRequestHandler):
                 return
 
             os.rename(old_target, new_target)
+            favorites_rename(old_target, new_target)
+            self.audit("rename", session, f"{admin_rel(old_target)} → {new_name}")
             self.send_json({"status": "ok"})
 
         elif parsed.path == "/_mkdir":
@@ -674,7 +816,9 @@ class CloudHandler(SimpleHTTPRequestHandler):
                 self.send_error(403)
                 return
 
-            os.makedirs(target_dir, exist_ok=True)
+            if not os.path.exists(target_dir):
+                os.makedirs(target_dir)
+                self.audit("mkdir", session, admin_rel(target_dir))
             self.send_json({"status": "ok"})
 
         elif parsed.path == "/_upload":
@@ -692,6 +836,7 @@ class CloudHandler(SimpleHTTPRequestHandler):
                 return
 
             dest_file = os.path.join(target_dir, filename)
+            overwritten = os.path.exists(dest_file)
             transfer_encoding = self.headers.get("Transfer-Encoding", "").lower()
 
             with open(dest_file, "wb") as f:
@@ -729,6 +874,7 @@ class CloudHandler(SimpleHTTPRequestHandler):
                         f.write(chunk)
                         remaining -= len(chunk)
 
+            self.audit("upload_overwrite" if overwritten else "upload", session, admin_rel(dest_file))
             self.send_json({"status": "ok"})
 
         else:

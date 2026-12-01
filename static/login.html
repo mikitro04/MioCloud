@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="it" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Accedi - My Personal Cloud</title>
+    <link rel="icon" type="image/png" href="/_static/img/MyPersonalLogo.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/_static/css/style.css">
+</head>
+<body class="bg-[#0d0714] text-purple-50 min-h-screen flex items-center justify-center p-4 font-sans">
+    <div class="w-full max-w-sm bg-[#160c24] border border-purple-800/60 rounded-2xl p-6 sm:p-8 shadow-2xl shadow-purple-950/60">
+        <div class="flex flex-col items-center text-center mb-6">
+            <img src="/_static/img/MyPersonalLogo.png" alt="Logo" class="w-14 h-14 object-contain rounded-xl mb-3">
+            <h1 class="text-xl font-bold text-purple-100 tracking-tight">My Personal Cloud</h1>
+            <p class="text-xs text-purple-300/60 mt-1">Inserisci le tue credenziali per continuare</p>
+        </div>
+
+        <form id="loginForm" class="space-y-4">
+            <div>
+                <label class="block text-xs font-medium text-purple-300/80 mb-1">Username</label>
+                <input type="text" id="username" required autocomplete="username"
+                       class="w-full bg-[#0a0510] border border-purple-800/70 focus:border-violet-500 focus:outline-none rounded-lg px-3.5 py-2.5 text-sm text-purple-100">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-purple-300/80 mb-1">Password</label>
+                <input type="password" id="password" required autocomplete="current-password"
+                       class="w-full bg-[#0a0510] border border-purple-800/70 focus:border-violet-500 focus:outline-none rounded-lg px-3.5 py-2.5 text-sm text-purple-100">
+            </div>
+
+            <div id="errorBox" class="hidden text-xs text-rose-300 bg-rose-950/60 border border-rose-500/40 rounded-lg p-2.5 text-center"></div>
+
+            <button type="submit" id="submitBtn"
+                    class="w-full bg-violet-600 hover:bg-violet-500 text-white font-medium text-sm py-2.5 rounded-lg transition shadow-md shadow-violet-950">
+                Accedi
+            </button>
+        </form>
+    </div>
+
+    <script src="/_static/js/login.js"></script>
+</body>
+</html>
