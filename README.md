@@ -37,8 +37,8 @@ Non servono altre dipendenze: l'interfaccia usa solo file già presenti nel prog
 ## 2. Installazione
 
 ```bash
-git clone https://github.com/mikitro04/MioCloude.git
-cd MioCloude
+git clone https://github.com/mikitro04/MioCloud.git
+cd MioCloud
 
 # Dipendenza Python (se non l'hai installata con apt)
 pip install -r requirements.txt
@@ -148,7 +148,7 @@ selezione multipla · trascina con il mouse per selezionare un'area.
 ## 6. Struttura del progetto
 
 ```
-MioCloude/
+MioCloud/
 ├── start.sh               # avvio di server + tunnel Cloudflare
 ├── cloud.py               # server web: login, file, ospiti, preferiti, registro, cassaforte
 ├── vault.py               # cifratura della cassaforte
