@@ -1,4 +1,4 @@
-# MioCloude
+# MioCloud
 
 Il tuo cloud personale, ospitato sul tuo PC: carichi, organizzi e visualizzi i tuoi file da qualsiasi
 dispositivo tramite browser, oppure installandolo come app sul telefono.
