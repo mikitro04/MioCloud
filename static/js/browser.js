@@ -1,7 +1,47 @@
 // Navigazione cartelle: elenco, ricerca, breadcrumb, griglia
 
-async function loadDir(path = "/") {
+// --- Cronologia del browser ---
+// Ogni cartella aperta diventa una voce della cronologia (URL tipo "/#/Documenti/Foto"),
+// così le frecce avanti/indietro del browser navigano tra le cartelle
+// e ricaricando la pagina si resta nella cartella corrente.
+
+function pathFromHash() {
+    try {
+        const p = decodeURIComponent(window.location.hash.slice(1));
+        return p.startsWith('/') ? p : '/';
+    } catch {
+        return '/';
+    }
+}
+
+function updateHistory(path, mode) {
+    if (mode === 'none') return;
+    // Nella cassaforte l'indirizzo non contiene i nomi delle cartelle (resterebbero in chiaro nella cronologia)
+    const url = path === '/' ? window.location.pathname
+        : '#' + (isVaultPath(path) ? VAULT_ROOT : encodeWebPath(path));
+    if (mode === 'replace') {
+        history.replaceState({ path }, '', url);
+    } else if (history.state?.path !== path) {
+        history.pushState({ path }, '', url);
+    }
+}
+
+window.addEventListener('popstate', (e) => {
+    // Se è aperta l'anteprima di un file, la chiude prima di cambiare cartella
+    if (!document.getElementById('modal').classList.contains('hidden')) closeModal();
+    loadDir(e.state?.path ?? pathFromHash(), 'none');
+});
+
+let loadDirRequestId = 0;
+
+// historyMode: 'push' (nuova voce), 'replace' (sostituisce la voce attuale), 'none' (da avanti/indietro)
+async function loadDir(path = "/", historyMode = "push") {
+    const requestId = ++loadDirRequestId;
+    const previousPath = currentPath;
     currentPath = path;
+
+    // Uscendo dalla cassaforte, si richiude
+    if (isVaultPath(previousPath) && !isVaultPath(path)) lockVault();
     clearSelection();
     clearTimeout(searchTimeout);
     
@@ -9,14 +49,40 @@ async function loadDir(path = "/") {
     searchInput.value = "";
     document.getElementById('clearSearchBtn').classList.add('hidden');
 
-    const res = await apiFetch(`/_list?path=${encodeURIComponent(path)}`);
+    const res = await apiFetch(`/_list?path=${encodeURIComponent(path)}`, {}, { handleLocked: false });
+    // Se nel frattempo è partita un'altra navigazione (es. più "indietro" di fila), ignora questa risposta
+    if (requestId !== loadDirRequestId) return;
+    if (res.status === 423) {
+        // Cassaforte chiusa: chiede la password e poi riprova; se si annulla torna alla cartella precedente
+        currentPath = isVaultPath(previousPath) ? '/' : previousPath;
+        if (isVaultPath(previousPath)) document.getElementById('grid').innerHTML = "";
+        openVaultPrompt(path, historyMode, currentPath);
+        return;
+    }
+    if (!res.ok) {
+        // Cartella inesistente o non accessibile (es. link vecchio): torna alla radice
+        if (path !== "/") loadDir("/", "replace");
+        return;
+    }
     const items = await res.json();
+    if (requestId !== loadDirRequestId) return;
+    updateHistory(path, historyMode);
 
     allCurrentItems = items.filter(i => !systemFiles.includes(i.name));
     
     renderBreadcrumbs(path);
     renderGrid(allCurrentItems, false);
     loadRootSidebar();
+    updateVaultUI();
+}
+
+// Pulsante "Chiudi cassaforte" e testo della ricerca quando si è dentro la cassaforte
+function updateVaultUI() {
+    const inVault = isVaultPath(currentPath);
+    const lockBtn = document.getElementById('vaultLockBtn');
+    lockBtn.classList.toggle('hidden', !inVault);
+    lockBtn.classList.toggle('flex', inVault);
+    document.getElementById('searchInput').placeholder = inVault ? 'Cerca nella cassaforte...' : 'Cerca nelle cartelle...';
 }
 
 function applySearchFilter() {
@@ -54,7 +120,9 @@ function clearSearch() {
 function renderBreadcrumbs(path) {
     const nav = document.getElementById('breadcrumbs');
     nav.innerHTML = "";
-    const parts = path.split('/').filter(Boolean);
+    const inVault = isVaultPath(path);
+    const base = inVault ? VAULT_ROOT : '';
+    const parts = path.slice(base.length).split('/').filter(Boolean);
 
     const createCrumb = (label, targetPath, isBold = false) => {
         const btn = document.createElement('button');
@@ -85,9 +153,9 @@ function renderBreadcrumbs(path) {
         return btn;
     };
 
-    const rootLabel = userRole === 'guest' ? 'File Condivisi' : 'Root';
-    nav.appendChild(createCrumb(rootLabel, '/', true));
-    let acc = "";
+    const rootLabel = inVault ? '🔒 Cassaforte' : (userRole === 'guest' ? 'File Condivisi' : 'Root');
+    nav.appendChild(createCrumb(rootLabel, inVault ? VAULT_ROOT : '/', true));
+    let acc = base;
     parts.forEach(p => {
         acc += "/" + p;
         const sep = document.createElement('span');

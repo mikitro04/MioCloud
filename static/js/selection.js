@@ -140,6 +140,7 @@ document.addEventListener('mousedown', (e) => {
         e.target.closest('#moveModal') ||
         e.target.closest('#modal') ||
         e.target.closest('#activityModal') ||
+        e.target.closest('#vaultModal') ||
         e.target.closest('button') ||
         e.target.closest('input') ||
         e.target.closest('label') ||

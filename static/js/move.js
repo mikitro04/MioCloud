@@ -11,10 +11,14 @@ async function openMoveModal() {
     const selectedPaths = new Set(Array.from(selectedIndices).map(idx => cardElements[idx].dataset.path));
     const destinations = [];
 
-    if (currentPath !== "/") {
-        destinations.push({ label: userRole === 'guest' ? 'File Condivisi (Home)' : 'Root (Home)', icon: '🏠', path: '/' });
+    // Nella cassaforte le destinazioni restano dentro la cassaforte
+    const inVault = isVaultPath(currentPath);
+    const home = inVault ? VAULT_ROOT : '/';
+    if (currentPath !== home) {
+        const homeLabel = inVault ? 'Cassaforte' : (userRole === 'guest' ? 'File Condivisi (Home)' : 'Root (Home)');
+        destinations.push({ label: homeLabel, icon: inVault ? '🔒' : '🏠', path: home });
         const parent = currentPath.substring(0, currentPath.lastIndexOf('/')) || '/';
-        if (parent !== "/") {
+        if (parent !== home) {
             destinations.push({ label: `Cartella superiore (${parent})`, icon: '⬆️', path: parent });
         }
     }
@@ -30,7 +34,7 @@ async function openMoveModal() {
         }
     });
 
-    if (currentPath !== "/" && userRole === "admin") {
+    if (currentPath !== "/" && userRole === "admin" && !inVault) {
         const res = await apiFetch(`/_list?path=${encodeURIComponent("/")}`);
         if (res.ok) {
             const rootItems = await res.json();
@@ -73,6 +77,11 @@ function closeMoveModal() {
 }
 
 async function moveItems(sources, destination) {
+    if (sources.some(s => isVaultPath(s) !== isVaultPath(destination))) {
+        internalDragPaths = [];
+        alert("Non è possibile spostare file dentro o fuori dalla cassaforte.\nPer aggiungere file alla cassaforte, aprila e caricali da lì.");
+        return;
+    }
     const res = await apiFetch('/_move', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

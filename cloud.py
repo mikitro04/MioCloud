@@ -12,6 +12,10 @@ import urllib.parse
 from http.cookies import SimpleCookie
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
+from cryptography.exceptions import InvalidTag
+
+from vault import Vault, VaultError, MIN_PASSWORD_LEN
+
 socket.setdefaulttimeout(20)
 
 BASE_DIR = os.getcwd()
@@ -26,11 +30,14 @@ SECRET_FILE = os.path.join(BASE_DIR, ".session_secret")
 STATIC_DIR = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static"))
 STATIC_URL_PREFIX = "/_static/"
 
-SYSTEM_FILES = {"index.html", "cloud.py", "start.sh", ".temp_tokens.json", ".session_secret"}
+SYSTEM_FILES = {"index.html", "cloud.py", "vault.py", "start.sh", "requirements.txt", "__pycache__",
+                ".temp_tokens.json", ".session_secret", ".env"}
 
 # CREDENZIALI ADMIN
 AUTH_USER = os.environ.get("CLOUD_USER", "admin")
-AUTH_PASS = os.environ.get("CLOUD_PASS", "passwordTemp")
+AUTH_PASS = os.environ.get("CLOUD_PASS", "")
+if not AUTH_PASS:
+    raise SystemExit("ERRORE: variabile CLOUD_PASS non impostata (vedi il file .env / start.sh).")
 
 # CHIAVE SEGRETA PERSISTENTE PER FIRMARE I COOKIE DI SESSIONE
 if os.path.exists(SECRET_FILE):
@@ -182,6 +189,61 @@ def favorites_remove(target):
             save_favorites()
 
 
+# --- CASSAFORTE CIFRATA (solo admin) ---
+# Nel sito compare come percorso virtuale "/.vault/...": i nomi che iniziano con "." non possono
+# esistere tra i file normali (sono nascosti e non creabili), quindi non c'è rischio di confusione.
+VAULT_DIR = os.path.realpath(os.path.join(BASE_DIR, ".vault"))
+VAULT = Vault(VAULT_DIR)
+VAULT_WEB_ROOT = ".vault"
+VAULT_IDLE_TIMEOUT = 30 * 60  # rete di sicurezza: si richiude comunque dopo 30 minuti senza richieste
+VAULT_SESSIONS = {}           # token -> {"key": chiave, "last_used": timestamp}; solo in memoria
+VAULT_SESSIONS_LOCK = threading.Lock()
+
+
+def is_vault_path(rel_path):
+    parts = [p for p in str(rel_path).split("/") if p]
+    return bool(parts) and parts[0] == VAULT_WEB_ROOT
+
+
+def vault_parts(rel_path):
+    """'/.vault/a/b' -> ['a', 'b']. Solleva ValueError se il percorso non è valido."""
+    parts = [p for p in str(rel_path).split("/") if p]
+    if not parts or parts[0] != VAULT_WEB_ROOT or not all(is_safe_name(p) for p in parts[1:]):
+        raise ValueError("Percorso della cassaforte non valido")
+    return parts[1:]
+
+
+def vault_web_path(parts):
+    return "/" + "/".join([VAULT_WEB_ROOT] + list(parts))
+
+
+def create_vault_session(key):
+    token = secrets.token_urlsafe(32)
+    with VAULT_SESSIONS_LOCK:
+        VAULT_SESSIONS[token] = {"key": key, "last_used": time.time()}
+    return token
+
+
+def get_vault_key(token):
+    now = time.time()
+    with VAULT_SESSIONS_LOCK:
+        info = VAULT_SESSIONS.get(token)
+        if not info:
+            return None
+        if now - info["last_used"] > VAULT_IDLE_TIMEOUT:
+            del VAULT_SESSIONS[token]
+            return None
+        info["last_used"] = now
+        return info["key"]
+
+
+def drop_vault_session(token):
+    with VAULT_SESSIONS_LOCK:
+        return VAULT_SESSIONS.pop(token, None) is not None
+
+
+VAULT_COOKIE_CLEAR = "vault_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0"
+
 
 def create_session_cookie(role, username, expires_at):
     payload = f"{role}|{username}|{int(expires_at)}"
@@ -282,7 +344,7 @@ class CloudHandler(SimpleHTTPRequestHandler):
             if ip in FAILED_ATTEMPTS:
                 del FAILED_ATTEMPTS[ip]
 
-    def get_session(self):
+    def get_cookie(self, name):
         cookie_header = self.headers.get("Cookie")
         if not cookie_header:
             return None
@@ -291,14 +353,91 @@ class CloudHandler(SimpleHTTPRequestHandler):
             cookie.load(cookie_header)
         except Exception:
             return None
-        if "cloud_session" not in cookie:
-            return None
-        return verify_session_cookie(cookie["cloud_session"].value)
+        return cookie[name].value if name in cookie else None
 
-    def read_request_body(self):
+    def get_session(self):
+        value = self.get_cookie("cloud_session")
+        return verify_session_cookie(value) if value else None
+
+    # --- Cassaforte ---
+
+    def require_vault(self, role):
+        """Chiave della cassaforte aperta; se manca invia già l'errore (403/423) e restituisce None."""
+        if role != "admin":
+            self.send_error(403)
+            return None
+        token = self.get_cookie("vault_session")
+        key = get_vault_key(token) if token else None
+        if key is None:
+            # Il corpo della richiesta (es. un upload) non viene letto: la connessione va chiusa
+            self.close_connection = True
+            self.send_json({"error": "Cassaforte chiusa"}, status=423)
+        return key
+
+    def vault_list(self, role, rel_path):
+        key = self.require_vault(role)
+        if key is None:
+            return
+        try:
+            items = VAULT.list_dir(key, vault_parts(rel_path))
+        except (ValueError, VaultError):
+            self.send_error(403)
+            return
+        for item in items:
+            item.update(is_shared_root=False, is_favorite=False)
+        items.sort(key=lambda x: (not x["is_dir"], x["name"].lower()))
+        self.send_json(items)
+
+    def vault_search(self, role, rel_path, query):
+        key = self.require_vault(role)
+        if key is None:
+            return
+        try:
+            found = VAULT.search(key, vault_parts(rel_path), query) if query else []
+        except (ValueError, VaultError):
+            self.send_error(403)
+            return
+        results = [{"name": name, "is_dir": is_dir, "path": vault_web_path(parts),
+                    "is_shared_root": False, "is_favorite": False}
+                   for parts, name, is_dir in found]
+        results.sort(key=lambda x: (not x["is_dir"], x["name"].lower()))
+        self.send_json(results)
+
+    def vault_serve_file(self, role, rel_path):
+        key = self.require_vault(role)
+        if key is None:
+            return
+        try:
+            parts = vault_parts(rel_path)
+            opened = VAULT.open_file(key, parts) if parts else None
+        except (ValueError, VaultError, OSError):
+            opened = None
+        if not opened:
+            self.send_error(404)
+            return
+        size, chunks = opened
+        name = parts[-1]
+        self.serving_user_file = True
+        self.send_response(200)
+        self.send_header("Content-Type", mimetypes.guess_type(name)[0] or "application/octet-stream")
+        self.send_header("Content-Length", str(size))
+        self.send_header("Content-Disposition", "inline; filename*=UTF-8''" + urllib.parse.quote(name))
+        # Il contenuto decifrato non deve finire nella cache del browser
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        try:
+            for chunk in chunks:
+                self.wfile.write(chunk)
+        except InvalidTag:
+            print(f"[CASSAFORTE] File danneggiato o manomesso, invio interrotto.")
+            self.close_connection = True
+        except (BrokenPipeError, ConnectionResetError):
+            self.close_connection = True
+
+    def iter_request_body(self):
+        """Legge il corpo della richiesta a pezzi (normale o 'chunked'), senza tenerlo tutto in memoria."""
         transfer_encoding = self.headers.get("Transfer-Encoding", "").lower()
         if "chunked" in transfer_encoding:
-            chunks = []
             while True:
                 line = self.rfile.readline()
                 if not line:
@@ -313,14 +452,25 @@ class CloudHandler(SimpleHTTPRequestHandler):
                         if not trailer or trailer in (b"\r\n", b"\n"):
                             break
                     break
-                chunks.append(self.rfile.read(chunk_size))
+                remaining_chunk = chunk_size
+                while remaining_chunk > 0:
+                    data = self.rfile.read(min(65536, remaining_chunk))
+                    if not data:
+                        break
+                    yield data
+                    remaining_chunk -= len(data)
                 self.rfile.readline()
-            return b"".join(chunks)
+        else:
+            remaining = int(self.headers.get("Content-Length", 0))
+            while remaining > 0:
+                chunk = self.rfile.read(min(65536, remaining))
+                if not chunk:
+                    break
+                yield chunk
+                remaining -= len(chunk)
 
-        content_length = int(self.headers.get("Content-Length", 0))
-        if content_length > 0:
-            return self.rfile.read(content_length)
-        return b""
+    def read_request_body(self):
+        return b"".join(self.iter_request_body())
 
     def read_json_body(self):
         raw = self.read_request_body()
@@ -361,7 +511,10 @@ class CloudHandler(SimpleHTTPRequestHandler):
         except OSError:
             self.send_error(500)
             return
-        ctype = mimetypes.guess_type(target)[0] or "application/octet-stream"
+        if target.endswith(".webmanifest"):
+            ctype = "application/manifest+json"
+        else:
+            ctype = mimetypes.guess_type(target)[0] or "application/octet-stream"
         if ctype.startswith("text/") or ctype.endswith("javascript"):
             ctype += "; charset=utf-8"
         self.send_response(200)
@@ -389,6 +542,9 @@ class CloudHandler(SimpleHTTPRequestHandler):
         target = os.path.realpath(os.path.join(root_dir, clean_rel))
         if target != root_dir and not target.startswith(root_dir + os.sep):
             return None, root_dir
+        # I file cifrati della cassaforte non si toccano mai come file normali
+        if target == VAULT_DIR or target.startswith(VAULT_DIR + os.sep):
+            return None, root_dir
         return target, root_dir
 
     def is_protected_item(self, target, root_dir, role):
@@ -398,6 +554,10 @@ class CloudHandler(SimpleHTTPRequestHandler):
         if role == "admin" and target == SHARED_DIR:
             return True
         return False
+
+    def do_HEAD(self):
+        # Il gestore standard risponderebbe senza controllare il login (rivelando esistenza e dimensione dei file)
+        self.send_error(405)
 
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
@@ -409,11 +569,20 @@ class CloudHandler(SimpleHTTPRequestHandler):
             logout_session = self.get_session()
             if logout_session:
                 self.audit("logout", logout_session)
+            vault_token = self.get_cookie("vault_session")
+            if vault_token and drop_vault_session(vault_token) and logout_session:
+                self.audit("vault_lock", logout_session)
             self.send_response(302)
             self.send_header("Set-Cookie", "cloud_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0")
+            self.send_header("Set-Cookie", VAULT_COOKIE_CLEAR)
             self.send_header("Location", "/")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
+            return
+
+        # Service worker della PWA: deve stare nella radice del sito per gestire tutte le pagine
+        if parsed.path == "/sw.js":
+            self.send_static("sw.js")
             return
 
         # File dell'interfaccia (CSS, JS, logo): pubblici, servono anche alla pagina di login
@@ -421,7 +590,9 @@ class CloudHandler(SimpleHTTPRequestHandler):
             self.send_static(urllib.parse.unquote(parsed.path[len(STATIC_URL_PREFIX):]))
             return
 
-        if req_base in {"cloud.py", "start.sh"} or req_base.startswith("."):
+        # File del programma (anche dentro __pycache__) e file nascosti: mai scaricabili
+        req_first = req_rel.split("/")[0]
+        if (req_first in SYSTEM_FILES and req_first != "index.html") or req_base.startswith("."):
             self.send_error(403)
             return
 
@@ -446,9 +617,24 @@ class CloudHandler(SimpleHTTPRequestHandler):
             })
             return
 
+        if parsed.path == "/_vault/status":
+            if role != "admin":
+                self.send_error(403)
+                return
+            token = self.get_cookie("vault_session")
+            self.send_json({
+                "initialized": VAULT.is_initialized(),
+                "unlocked": bool(token and get_vault_key(token)),
+                "min_password_len": MIN_PASSWORD_LEN,
+            })
+            return
+
         if parsed.path == "/_list":
             params = urllib.parse.parse_qs(parsed.query)
             rel_path = params.get("path", ["/"])[0]
+            if is_vault_path(rel_path):
+                self.vault_list(role, rel_path)
+                return
             target, _ = self.resolve_user_path(rel_path, role)
 
             if not target or not os.path.isdir(target):
@@ -482,6 +668,9 @@ class CloudHandler(SimpleHTTPRequestHandler):
             params = urllib.parse.parse_qs(parsed.query)
             rel_path = params.get("path", ["/"])[0]
             query = params.get("q", [""])[0].strip().lower()
+            if is_vault_path(rel_path):
+                self.vault_search(role, rel_path, query)
+                return
             target, root_dir = self.resolve_user_path(rel_path, role)
 
             if not target or not os.path.isdir(target):
@@ -492,7 +681,7 @@ class CloudHandler(SimpleHTTPRequestHandler):
             favs = favorites_snapshot() if role == "admin" else set()
             if query:
                 for root, dirs, files in os.walk(target):
-                    dirs[:] = [d for d in dirs if not d.startswith(".")
+                    dirs[:] = [d for d in dirs if not d.startswith(".") and d not in SYSTEM_FILES
                                and os.path.realpath(os.path.join(root, d)) != STATIC_DIR]
 
                     for d in dirs:
@@ -561,6 +750,10 @@ class CloudHandler(SimpleHTTPRequestHandler):
         # il browser mostra la vecchia index.html invece del login (loop di refresh)
         if req_rel in {"", "index.html"}:
             self.send_page("index.html")
+            return
+
+        if is_vault_path(req_rel):
+            self.vault_serve_file(role, req_rel)
             return
 
         if role == "guest" and req_rel not in {"", "index.html"}:
@@ -647,12 +840,70 @@ class CloudHandler(SimpleHTTPRequestHandler):
                 self.send_json({"error": "Username o password errati."}, status=401)
             return
 
+        # Chiusura della cassaforte: funziona anche a sessione scaduta (usata alla chiusura della scheda)
+        if parsed.path == "/_vault/lock":
+            vault_token = self.get_cookie("vault_session")
+            if vault_token and drop_vault_session(vault_token):
+                lock_session = self.get_session()
+                if lock_session:
+                    self.audit("vault_lock", lock_session)
+            self.send_json({"status": "locked"}, extra_headers={"Set-Cookie": VAULT_COOKIE_CLEAR})
+            return
+
         session = self.get_session()
         if not session:
             self.send_json({"error": "Sessione scaduta"}, status=401)
             return
 
         role = session["role"]
+
+        if parsed.path in {"/_vault/setup", "/_vault/unlock"}:
+            if role != "admin":
+                self.send_error(403)
+                return
+            # Tentativi errati contati a parte rispetto al login, con le stesse regole di blocco
+            attempts_key = "vault|" + self.get_client_ip()
+            blocked, remaining = self.is_ip_blocked(attempts_key)
+            if blocked:
+                self.send_json({"error": f"Troppi tentativi errati. Riprova tra {remaining} secondi."}, status=429)
+                return
+            try:
+                password = str(self.read_json_body().get("password", ""))
+            except Exception:
+                self.send_json({"error": "Richiesta non valida"}, status=400)
+                return
+
+            if parsed.path == "/_vault/setup":
+                if VAULT.is_initialized():
+                    self.send_json({"error": "La cassaforte esiste già."}, status=409)
+                    return
+                if len(password) < MIN_PASSWORD_LEN:
+                    self.send_json({"error": f"La password deve avere almeno {MIN_PASSWORD_LEN} caratteri."}, status=400)
+                    return
+                key = VAULT.setup(password)
+                self.audit("vault_setup", session)
+            else:
+                if not VAULT.is_initialized():
+                    self.send_json({"error": "La cassaforte non è ancora stata creata."}, status=409)
+                    return
+                key = VAULT.unlock(password)
+                if key is None:
+                    self.register_failed_attempt(attempts_key)
+                    self.audit("vault_unlock_fail", session)
+                    blocked, _ = self.is_ip_blocked(attempts_key)
+                    if blocked:
+                        self.send_json({"error": f"Troppi tentativi errati. Bloccato per {BLOCK_DURATION // 60} minuti."}, status=429)
+                    else:
+                        self.send_json({"error": "Password errata."}, status=401)
+                    return
+                self.reset_attempts(attempts_key)
+                self.audit("vault_unlock", session)
+
+            token = create_vault_session(key)
+            # Cookie di sessione (senza Max-Age): sparisce alla chiusura del browser
+            self.send_json({"status": "ok"},
+                           extra_headers={"Set-Cookie": f"vault_session={token}; Path=/; HttpOnly; SameSite=Strict"})
+            return
 
         if parsed.path == "/_share_token":
             if role != "admin":
@@ -721,6 +972,19 @@ class CloudHandler(SimpleHTTPRequestHandler):
             paths = body.get("paths", [])
 
             deleted = []
+            vault_paths = [p for p in paths if is_vault_path(p)]
+            if vault_paths:
+                key = self.require_vault(role)
+                if key is None:
+                    return
+                try:
+                    parsed_paths = [vault_parts(p) for p in vault_paths]
+                except ValueError:
+                    self.send_error(400)
+                    return
+                deleted += [vault_web_path(p) for p in VAULT.delete(key, parsed_paths)]
+                paths = [p for p in paths if not is_vault_path(p)]
+
             for rel_path in paths:
                 target, root_dir = self.resolve_user_path(rel_path, role)
                 if not target or self.is_protected_item(target, root_dir, role):
@@ -741,6 +1005,24 @@ class CloudHandler(SimpleHTTPRequestHandler):
             body = self.read_json_body()
             sources = body.get("sources", [])
             dest_rel = body.get("destination", "/")
+
+            if is_vault_path(dest_rel) or any(is_vault_path(s) for s in sources):
+                if not is_vault_path(dest_rel) or not all(is_vault_path(s) for s in sources):
+                    self.send_json({"error": "Non si può spostare dentro o fuori dalla cassaforte."}, status=400)
+                    return
+                key = self.require_vault(role)
+                if key is None:
+                    return
+                try:
+                    moved, errors = VAULT.move(key, [vault_parts(s) for s in sources], vault_parts(dest_rel))
+                except ValueError:
+                    self.send_error(400)
+                    return
+                except VaultError:
+                    self.send_error(403)
+                    return
+                self.send_json({"moved": [vault_web_path(p) for p in moved], "errors": errors})
+                return
 
             dest_dir, root_dir = self.resolve_user_path(dest_rel, role)
             if not dest_dir or not os.path.isdir(dest_dir):
@@ -782,6 +1064,24 @@ class CloudHandler(SimpleHTTPRequestHandler):
                 self.send_error(400)
                 return
 
+            if is_vault_path(old_rel):
+                key = self.require_vault(role)
+                if key is None:
+                    return
+                try:
+                    renamed = VAULT.rename(key, vault_parts(old_rel), new_name)
+                except ValueError:
+                    self.send_error(400)
+                    return
+                except VaultError:
+                    self.send_error(403)
+                    return
+                if renamed:
+                    self.send_json({"status": "ok"})
+                else:
+                    self.send_error(409)
+                return
+
             old_target, root_dir = self.resolve_user_path(old_rel, role)
             if not old_target or self.is_protected_item(old_target, root_dir, role) or not os.path.exists(old_target):
                 self.send_error(403)
@@ -804,6 +1104,21 @@ class CloudHandler(SimpleHTTPRequestHandler):
 
             if not is_safe_name(folder_name):
                 self.send_error(400)
+                return
+
+            if is_vault_path(rel_path):
+                key = self.require_vault(role)
+                if key is None:
+                    return
+                try:
+                    VAULT.mkdir(key, vault_parts(rel_path), folder_name)
+                except ValueError:
+                    self.send_error(400)
+                    return
+                except VaultError:
+                    self.send_error(403)
+                    return
+                self.send_json({"status": "ok"})
                 return
 
             parent_dir, root_dir = self.resolve_user_path(rel_path, role)
@@ -830,6 +1145,21 @@ class CloudHandler(SimpleHTTPRequestHandler):
                 self.send_error(400)
                 return
 
+            if is_vault_path(rel_path):
+                key = self.require_vault(role)
+                if key is None:
+                    return
+                try:
+                    VAULT.write_file(key, vault_parts(rel_path), filename, self.iter_request_body())
+                except ValueError:
+                    self.send_error(400)
+                    return
+                except VaultError:
+                    self.send_error(409)
+                    return
+                self.send_json({"status": "ok"})
+                return
+
             target_dir, _ = self.resolve_user_path(rel_path, role)
             if not target_dir or not os.path.isdir(target_dir):
                 self.send_error(403)
@@ -837,42 +1167,9 @@ class CloudHandler(SimpleHTTPRequestHandler):
 
             dest_file = os.path.join(target_dir, filename)
             overwritten = os.path.exists(dest_file)
-            transfer_encoding = self.headers.get("Transfer-Encoding", "").lower()
-
             with open(dest_file, "wb") as f:
-                if "chunked" in transfer_encoding:
-                    while True:
-                        line = self.rfile.readline()
-                        if not line:
-                            break
-                        chunk_size_str = line.strip().split(b";")[0]
-                        if not chunk_size_str:
-                            continue
-                        chunk_size = int(chunk_size_str, 16)
-                        if chunk_size == 0:
-                            while True:
-                                trailer = self.rfile.readline()
-                                if not trailer or trailer in (b"\r\n", b"\n"):
-                                    break
-                            break
-                        remaining_chunk = chunk_size
-                        while remaining_chunk > 0:
-                            data = self.rfile.read(min(65536, remaining_chunk))
-                            if not data:
-                                break
-                            f.write(data)
-                            remaining_chunk -= len(data)
-                        self.rfile.readline()
-                else:
-                    content_length = int(self.headers.get("Content-Length", 0))
-                    remaining = content_length
-                    while remaining > 0:
-                        chunk_size = min(65536, remaining)
-                        chunk = self.rfile.read(chunk_size)
-                        if not chunk:
-                            break
-                        f.write(chunk)
-                        remaining -= len(chunk)
+                for data in self.iter_request_body():
+                    f.write(data)
 
             self.audit("upload_overwrite" if overwritten else "upload", session, admin_rel(dest_file))
             self.send_json({"status": "ok"})

@@ -5,6 +5,10 @@ const ACTIVITY_EVENTS = {
     login_fail:          { icon: '⛔', label: 'Accesso fallito',       group: 'access' },
     ip_blocked:          { icon: '🚫', label: 'IP bloccato',           group: 'access' },
     logout:              { icon: '🚪', label: 'Uscita',                group: 'access' },
+    vault_setup:         { icon: '🔐', label: 'Cassaforte creata',     group: 'access' },
+    vault_unlock:        { icon: '🔓', label: 'Cassaforte aperta',     group: 'access' },
+    vault_unlock_fail:   { icon: '⛔', label: 'Password cassaforte errata', group: 'access' },
+    vault_lock:          { icon: '🔒', label: 'Cassaforte chiusa',     group: 'access' },
     credentials_created: { icon: '🔑', label: 'Credenziali create',    group: 'credentials' },
     credentials_revoked: { icon: '🗝️', label: 'Credenziali revocate',  group: 'credentials' },
     upload:              { icon: '⬆️', label: 'File caricato',         group: 'files' },
@@ -16,7 +20,7 @@ const ACTIVITY_EVENTS = {
 };
 
 // Eventi da evidenziare in rosso
-const ACTIVITY_ALERTS = ['login_fail', 'ip_blocked', 'delete'];
+const ACTIVITY_ALERTS = ['login_fail', 'ip_blocked', 'delete', 'vault_unlock_fail'];
 
 let activityEntries = [];
 

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#160c24">
+    <title>Non raggiungibile - My Personal Cloud</title>
+    <style>
+        :root { color-scheme: dark; }
+        body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px;
+               box-sizing: border-box; background: #0d0714; color: #f3e8ff; font-family: system-ui, -apple-system, sans-serif; }
+        .card { max-width: 360px; width: 100%; text-align: center; background: #160c24; border: 1px solid rgba(107, 33, 168, .6);
+                border-radius: 16px; padding: 28px 24px; }
+        img { width: 72px; height: 72px; object-fit: contain; }
+        h1 { font-size: 18px; margin: 14px 0 8px; }
+        p { font-size: 14px; line-height: 1.5; color: rgba(216, 180, 254, .75); margin: 0 0 20px; }
+        button { background: #7c3aed; color: #fff; border: 0; border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: 600; cursor: pointer; }
+        button:hover { background: #8b5cf6; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <img src="/_static/img/icon-192.png" alt="">
+        <h1>Cloud non raggiungibile</h1>
+        <p>Sei offline oppure il server è spento. Controlla la connessione o avvia il cloud sul PC, poi riprova.</p>
+        <button onclick="location.reload()">Riprova</button>
+    </div>
+</body>
+</html>

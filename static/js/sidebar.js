@@ -90,6 +90,11 @@ async function loadRootSidebar() {
 
     list.appendChild(createActivityNavItem());
 
+    // Cassaforte: raggiungibile solo da qui. Niente trascinamento: i file non si spostano dentro/fuori
+    const vaultBtn = createNavItem('Cassaforte', '🔒', VAULT_ROOT);
+    vaultBtn.ondragover = vaultBtn.ondragleave = vaultBtn.ondrop = null;
+    list.appendChild(vaultBtn);
+
     if (favorites.length > 0) {
         const favDivider = document.createElement('div');
         favDivider.className = "pt-2 pb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-purple-400/50";

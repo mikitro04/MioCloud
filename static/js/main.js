@@ -10,7 +10,7 @@ async function initApp() {
             document.getElementById('guestBadge').classList.remove('hidden');
         }
     }
-    loadDir("/");
+    loadDir(pathFromHash(), "replace");
 }
 
 initApp();

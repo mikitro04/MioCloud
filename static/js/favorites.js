@@ -31,7 +31,8 @@ function selectedFavoriteCandidates() {
 function updateFavoriteButton() {
     const btn = document.getElementById('favoriteBtn');
     const cards = selectedFavoriteCandidates();
-    if (userRole !== 'admin' || cards.length === 0) {
+    // Nella cassaforte niente preferiti: i nomi finirebbero in chiaro nel file dei preferiti
+    if (userRole !== 'admin' || cards.length === 0 || isVaultPath(currentPath)) {
         btn.classList.add('hidden');
         btn.classList.remove('flex');
         return;

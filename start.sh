@@ -3,9 +3,14 @@
 # Spostati nella directory in cui si trova lo script (così BASE_DIR è sempre corretta)
 cd "$(dirname "$0")" || exit 1
 
-# Credenziali di accesso
-export CLOUD_USER="admin"
-export CLOUD_PASS="passwordTemp"
+# Credenziali di accesso: lette dal file locale .env (escluso da git)
+if [ ! -f .env ]; then
+    echo "ERRORE: file .env mancante. Crealo copiando l'esempio:  cp .env.example .env"
+    exit 1
+fi
+set -a
+source .env
+set +a
 
 PORT=8081
 
@@ -19,7 +24,7 @@ cleanup() {
 trap cleanup SIGINT SIGTERM
 
 # 1. Avvia il server Python in background
-python3 cloud.py &
+PYTHONDONTWRITEBYTECODE=1 python3 cloud.py &
 SERVER_PID=$!
 
 # Attendi un secondo per assicurarti che il server sia in ascolto

@@ -1,0 +1,15 @@
+# File generati automaticamente da cloud.py (dati locali e segreti)
+.session_secret
+.temp_tokens.json
+.activity_log.jsonl
+.favorites.json
+.env
+.vault/
+
+# Dati degli utenti e file temporanei
+File Condivisi/
+tmp/
+
+# Python
+__pycache__/
+*.pyc

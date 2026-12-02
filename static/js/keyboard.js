@@ -6,9 +6,11 @@ window.addEventListener('keydown', (e) => {
     const isShareOpen = !document.getElementById('shareModal').classList.contains('hidden');
     const isMoveOpen = !document.getElementById('moveModal').classList.contains('hidden');
     const isActivityOpen = !document.getElementById('activityModal').classList.contains('hidden');
+    const isVaultOpen = isVaultModalOpen();
 
     if (e.key === 'Escape') {
-        if (isModalOpen) closeModal();
+        if (isVaultOpen) cancelVaultPrompt();
+        else if (isModalOpen) closeModal();
         else if (isActivityOpen) closeActivityModal();
         else if (isShareOpen) closeShareModal();
         else if (isMoveOpen) closeMoveModal();
@@ -21,7 +23,7 @@ window.addEventListener('keydown', (e) => {
         return;
     }
 
-    if (isSearchFocused || isModalOpen || isShareOpen || isMoveOpen || isActivityOpen || isSidebarOpen) return;
+    if (isSearchFocused || isModalOpen || isShareOpen || isMoveOpen || isActivityOpen || isVaultOpen || isSidebarOpen) return;
 
     if (e.key === 'Delete' && selectedIndices.size > 0) {
         deleteSelected();
