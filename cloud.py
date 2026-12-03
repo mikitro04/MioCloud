@@ -112,6 +112,27 @@ def log_activity(event, username, role, ip, details=""):
             print(f"[AVVISO] Impossibile scrivere il registro attività: {e}")
 
 
+def is_hidden_entry(name, full_path=None):
+    """True per i file di sistema o nascosti che non devono comparire nel cloud."""
+    if name.startswith(".") or name in SYSTEM_FILES:
+        return True
+    if full_path is not None and os.path.realpath(full_path) == STATIC_DIR:
+        return True
+    return False
+
+
+def is_dir_empty(dir_path):
+    """True se la cartella non contiene file o sottocartelle visibili nel cloud."""
+    try:
+        with os.scandir(dir_path) as entries:
+            for entry in entries:
+                if not is_hidden_entry(entry.name, entry.path):
+                    return False
+        return True
+    except OSError:
+        return True
+
+
 def read_activity(limit):
     """Ultimi `limit` eventi, dal più recente."""
     with ACTIVITY_LOCK:
@@ -397,9 +418,9 @@ class CloudHandler(SimpleHTTPRequestHandler):
         except (ValueError, VaultError):
             self.send_error(403)
             return
-        results = [{"name": name, "is_dir": is_dir, "path": vault_web_path(parts),
+        results = [{"name": name, "is_dir": is_dir, "is_empty": is_empty, "path": vault_web_path(parts),
                     "is_shared_root": False, "is_favorite": False}
-                   for parts, name, is_dir in found]
+                   for parts, name, is_dir, is_empty in found]
         results.sort(key=lambda x: (not x["is_dir"], x["name"].lower()))
         self.send_json(results)
 
@@ -647,12 +668,13 @@ class CloudHandler(SimpleHTTPRequestHandler):
                 with os.scandir(target) as entries:
                     for entry in entries:
                         name = entry.name
-                        if name.startswith(".") or name in SYSTEM_FILES or os.path.realpath(entry.path) == STATIC_DIR:
+                        if is_hidden_entry(name, entry.path):
                             continue
                         is_dir = entry.is_dir()
                         items.append({
                             "name": name,
                             "is_dir": is_dir,
+                            "is_empty": is_dir_empty(entry.path) if is_dir else False,
                             "is_shared_root": (role == "admin" and is_dir and name == SHARED_FOLDER_NAME and target == BASE_DIR),
                             "is_favorite": admin_rel(os.path.join(target, name)) in favs
                         })
@@ -691,6 +713,7 @@ class CloudHandler(SimpleHTTPRequestHandler):
                             results.append({
                                 "name": d,
                                 "is_dir": True,
+                                "is_empty": is_dir_empty(full_p),
                                 "path": web_p,
                                 "is_shared_root": (role == "admin" and os.path.realpath(full_p) == SHARED_DIR),
                                 "is_favorite": admin_rel(full_p) in favs
@@ -737,7 +760,13 @@ class CloudHandler(SimpleHTTPRequestHandler):
                     full_p = os.path.join(BASE_DIR, p.lstrip("/"))
                     if os.path.exists(full_p):
                         existing.append(p)
-                        result.append({"name": os.path.basename(p), "path": p, "is_dir": os.path.isdir(full_p)})
+                        is_dir = os.path.isdir(full_p)
+                        result.append({
+                            "name": os.path.basename(p),
+                            "path": p,
+                            "is_dir": is_dir,
+                            "is_empty": is_dir_empty(full_p) if is_dir else False,
+                        })
                 # Ripulisce i preferiti di elementi spariti (es. cancellati fuori dal cloud)
                 if len(existing) != len(FAVORITES):
                     FAVORITES[:] = existing

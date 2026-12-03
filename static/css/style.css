@@ -21,12 +21,12 @@ body::before {
     pointer-events: none;
 }
 
-/* Stellina dei preferiti: colore #8e2fa1 con un leggero alone chiaro per restare visibile sullo sfondo scuro */
+/* Stellina dei preferiti */
 .fav-star,
 .fav-star-inline {
-    color: #8e2fa1;
-    filter: drop-shadow(0 0 1px rgba(233, 213, 255, 0.9));
+    object-fit: contain;
     pointer-events: none;
+    user-select: none;
     flex-shrink: 0;
 }
 
@@ -35,13 +35,13 @@ body::before {
     position: absolute;
     top: 0.5rem;
     right: 0.5rem;
-    width: 1.35rem;
-    height: 1.35rem;
+    width: 1.4rem;
+    height: 1.4rem;
 }
 
 /* Nel menù laterale: accanto al nome */
 .fav-star-inline {
-    width: 1rem;
-    height: 1rem;
+    width: 1.1rem;
+    height: 1.1rem;
     margin-left: 0.5rem;
 }

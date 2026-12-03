@@ -1,8 +1,8 @@
 // Preferiti (solo admin): stellina sulle card, pulsante nella barra di selezione e sezione nel menù laterale
 
-// Icona stella; il colore (#8e2fa1) è definito in style.css
+// Icona stella dei preferiti
 function starSvg(className) {
-    return `<svg class="${className}" viewBox="0 0 24 24" fill="currentColor" aria-label="Preferito"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>`;
+    return `<img src="/_static/img/Star.png" alt="Preferito" class="${className}" draggable="false">`;
 }
 
 // Tipo di anteprima in base all'estensione del file
@@ -73,16 +73,27 @@ function createFavoriteFileItem(fav) {
     const btn = document.createElement('button');
     btn.className = "w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition text-left text-purple-200/80 hover:bg-purple-900/40 hover:text-white border border-transparent";
     btn.title = fav.path;
+    const type = previewTypeFor(fav.name);
+    let iconHtml;
+    if (type === 'image') {
+        iconHtml = `<img src="${encodeWebPath(fav.path)}" alt="" loading="lazy" class="w-5 h-5 object-cover rounded shrink-0 pointer-events-none">`;
+    } else if (type === 'video') {
+        iconHtml = `<span class="w-5 h-5 flex items-center justify-center text-base shrink-0">🎬</span>`;
+    } else if (type === 'doc') {
+        iconHtml = iconImg('documentFile.png', 'w-5 h-5');
+    } else {
+        iconHtml = iconImg('unknownFile.png', 'w-5 h-5');
+    }
     btn.innerHTML = `
         <div class="flex items-center space-x-3 truncate">
-            <span class="text-lg shrink-0">📄</span>
+            ${iconHtml}
             <span class="truncate">${escapeHtml(fav.name)}</span>
         </div>
         ${starSvg('fav-star-inline')}
     `;
     btn.onclick = () => {
         toggleSidebar(false);
-        openPreview(fav.name, encodeWebPath(fav.path), previewTypeFor(fav.name));
+        openPreview(fav.name, encodeWebPath(fav.path), type);
     };
     return btn;
 }

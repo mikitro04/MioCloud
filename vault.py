@@ -160,19 +160,24 @@ class Vault:
 
     def list_dir(self, key, parts):
         node = self._get_dir(self._load_index(key), parts)
-        return [{"name": name, "is_dir": child["type"] == "dir"} for name, child in node["children"].items()]
+        return [{
+            "name": name,
+            "is_dir": child["type"] == "dir",
+            "is_empty": (child["type"] == "dir" and len(child["children"]) == 0),
+        } for name, child in node["children"].items()]
 
     def search(self, key, parts, query):
-        """Cerca nei nomi sotto la cartella indicata; restituisce (percorso relativo, nome, è_cartella)."""
+        """Cerca nei nomi sotto la cartella indicata; restituisce (percorso relativo, nome, è_cartella, è_vuota)."""
         start = self._get_dir(self._load_index(key), parts)
         results = []
 
         def walk(node, path):
             for name, child in node["children"].items():
                 child_path = path + [name]
+                is_dir = child["type"] == "dir"
                 if query in name.lower():
-                    results.append((child_path, name, child["type"] == "dir"))
-                if child["type"] == "dir":
+                    results.append((child_path, name, is_dir, is_dir and len(child["children"]) == 0))
+                if is_dir:
                     walk(child, child_path)
 
         walk(start, list(parts))

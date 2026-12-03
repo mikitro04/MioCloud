@@ -44,7 +44,7 @@ async function loadRootSidebar() {
         btn.className = `w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition text-left ${styleClasses}`;
         btn.innerHTML = `
             <div class="flex items-center space-x-3 truncate">
-                <span class="text-lg shrink-0">${icon}</span>
+                <span class="w-5 h-5 flex items-center justify-center text-lg shrink-0">${icon}</span>
                 <span class="truncate">${escapeHtml(label)}</span>
             </div>
             ${isShared ? '<span class="text-[10px] uppercase tracking-wider bg-fuchsia-500/20 text-fuchsia-300 px-1.5 py-0.5 rounded shrink-0">1h</span>' : ''}
@@ -79,19 +79,19 @@ async function loadRootSidebar() {
         return btn;
     };
 
-    list.appendChild(createNavItem('Root (Home)', '🏠', '/'));
+    list.appendChild(createNavItem('Root (Home)', iconImg('homePage.png', 'w-5 h-5'), '/'));
 
     const sharedFolder = rootFolders.find(f => f.is_shared_root);
     const normalFolders = rootFolders.filter(f => !f.is_shared_root);
 
     if (sharedFolder) {
-        list.appendChild(createNavItem(sharedFolder.name, '🌐', '/' + sharedFolder.name, true));
+        list.appendChild(createNavItem(sharedFolder.name, iconImg('sharedFiles.png', 'w-5 h-5'), '/' + sharedFolder.name, true));
     }
 
     list.appendChild(createActivityNavItem());
 
     // Cassaforte: raggiungibile solo da qui. Niente trascinamento: i file non si spostano dentro/fuori
-    const vaultBtn = createNavItem('Cassaforte', '🔒', VAULT_ROOT);
+    const vaultBtn = createNavItem('Cassaforte', iconImg('cassaforte.png', 'w-5 h-5'), VAULT_ROOT);
     vaultBtn.ondragover = vaultBtn.ondragleave = vaultBtn.ondrop = null;
     list.appendChild(vaultBtn);
 
@@ -104,7 +104,7 @@ async function loadRootSidebar() {
         favorites.forEach(fav => {
             if (fav.is_dir) {
                 // Le cartelle preferite si comportano come le altre: si aprono e accettano il trascinamento
-                const btn = createNavItem(fav.name, '📁', fav.path);
+                const btn = createNavItem(fav.name, iconImg(folderIconName(fav), 'w-5 h-5'), fav.path);
                 btn.title = fav.path;
                 btn.insertAdjacentHTML('beforeend', starSvg('fav-star-inline'));
                 list.appendChild(btn);
@@ -121,7 +121,7 @@ async function loadRootSidebar() {
         list.appendChild(divider);
 
         normalFolders.forEach(folder => {
-            list.appendChild(createNavItem(folder.name, '📁', '/' + folder.name, false));
+            list.appendChild(createNavItem(folder.name, iconImg(folderIconName(folder), 'w-5 h-5'), '/' + folder.name, false));
         });
     }
 }

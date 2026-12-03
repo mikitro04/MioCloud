@@ -36,7 +36,7 @@
         <!-- Sezione Condivisione Temporanea (Solo Admin) -->
         <div id="sidebarShareSection" class="p-3 border-t border-purple-900/50 space-y-2">
             <button onclick="openShareModal()" class="w-full bg-gradient-to-r from-fuchsia-600/80 to-violet-600/80 hover:from-fuchsia-500 hover:to-violet-500 text-white text-sm py-2.5 px-3 rounded-lg font-medium transition flex items-center justify-center space-x-2 shadow-md shadow-fuchsia-950/50">
-                <span>⏱️</span>
+                <img src="/_static/img/temporaryAccess.png" alt="" class="w-5 h-5 object-contain shrink-0">
                 <span>Genera Accesso 1h</span>
             </button>
             <div class="text-[11px] text-purple-400/50 text-center">
@@ -83,20 +83,20 @@
             <!-- Barra azioni standard -->
             <div id="defaultActions" class="flex items-center space-x-2 shrink-0">
                 <button onclick="createFolder()" title="Nuova Cartella" class="bg-purple-950/80 hover:bg-purple-900/70 border border-purple-800/60 text-purple-100 text-sm px-3 py-1.5 rounded-lg font-medium transition flex items-center space-x-1.5">
-                    <span>📁+</span>
+                    <span class="inline-flex items-center shrink-0"><img src="/_static/img/emptyFolder.png" alt="" class="w-4 h-4 object-contain"><span class="text-[11px] font-bold leading-none ml-0.5">+</span></span>
                     <span class="hidden md:inline">Nuova Cartella</span>
                 </button>
                 <label title="Carica file" class="bg-violet-600 hover:bg-violet-500 text-white text-sm px-3 py-1.5 rounded-lg font-medium transition cursor-pointer flex items-center space-x-1.5 shadow-sm shadow-violet-950">
-                    <span>⬆️</span>
+                    <img src="/_static/img/upload.png" alt="" class="w-4 h-4 object-contain shrink-0">
                     <span class="hidden md:inline">Carica</span>
                     <input type="file" multiple class="hidden" onchange="handleFilesUpload(this.files); this.value='';">
                 </label>
                 <button id="vaultLockBtn" onclick="closeVault()" title="Chiudi la cassaforte" class="hidden bg-amber-950/50 hover:bg-amber-900/60 border border-amber-600/50 text-amber-200 text-sm px-3 py-1.5 rounded-lg font-medium transition items-center space-x-1.5">
-                    <span>🔒</span>
+                    <img src="/_static/img/cassaforte.png" alt="" class="w-4 h-4 object-contain shrink-0">
                     <span class="hidden md:inline">Chiudi cassaforte</span>
                 </button>
-                <a href="/_logout" title="Esci" class="bg-purple-950/60 hover:bg-rose-950/60 border border-purple-800/50 hover:border-rose-500/50 text-purple-300 hover:text-rose-200 text-sm px-2.5 py-1.5 rounded-lg font-medium transition">
-                    🚪
+                <a href="/_logout" title="Esci" class="bg-purple-950/60 hover:bg-rose-950/60 border border-purple-800/50 hover:border-rose-500/50 text-purple-300 hover:text-rose-200 text-sm px-2.5 py-1.5 rounded-lg font-medium transition flex items-center justify-center">
+                    <img src="/_static/img/logout.png" alt="Esci" class="w-5 h-5 object-contain">
                 </a>
             </div>
 
@@ -106,20 +106,20 @@
                     ✕
                 </button>
                 <span id="selectedCount" class="text-xs sm:text-sm text-purple-200 font-medium px-1"></span>
-                <button onclick="openMoveModal()" title="Sposta" class="bg-purple-950/80 hover:bg-purple-900/70 border border-purple-800/60 text-purple-100 text-sm px-2.5 sm:px-3.5 py-1.5 rounded-lg font-medium transition flex items-center space-x-1">
-                    <span>📦</span>
+                <button onclick="openMoveModal()" title="Sposta" class="bg-purple-950/80 hover:bg-purple-900/70 border border-purple-800/60 text-purple-100 text-sm px-2.5 sm:px-3.5 py-1.5 rounded-lg font-medium transition flex items-center space-x-1.5">
+                    <img src="/_static/img/Box.png" alt="" class="w-4 h-4 object-contain shrink-0">
                     <span class="hidden sm:inline">Sposta</span>
                 </button>
-                <button id="favoriteBtn" onclick="toggleFavoriteSelected()" title="Aggiungi ai preferiti" class="hidden bg-purple-950/80 hover:bg-purple-900/70 border border-purple-800/60 text-purple-100 text-sm px-2.5 sm:px-3.5 py-1.5 rounded-lg font-medium transition items-center space-x-1">
-                    <span>⭐</span>
+                <button id="favoriteBtn" onclick="toggleFavoriteSelected()" title="Aggiungi ai preferiti" class="hidden bg-purple-950/80 hover:bg-purple-900/70 border border-purple-800/60 text-purple-100 text-sm px-2.5 sm:px-3.5 py-1.5 rounded-lg font-medium transition items-center space-x-1.5">
+                    <img src="/_static/img/Star.png" alt="" class="w-4 h-4 object-contain shrink-0">
                     <span id="favoriteBtnLabel" class="hidden sm:inline">Preferito</span>
                 </button>
-                <button id="renameBtn" onclick="renameSelected()" title="Rinomina" class="hidden bg-purple-950/80 hover:bg-purple-900/70 border border-purple-800/60 text-purple-100 text-sm px-2.5 sm:px-3.5 py-1.5 rounded-lg font-medium transition items-center space-x-1">
-                    <span>✏️</span>
+                <button id="renameBtn" onclick="renameSelected()" title="Rinomina" class="hidden bg-purple-950/80 hover:bg-purple-900/70 border border-purple-800/60 text-purple-100 text-sm px-2.5 sm:px-3.5 py-1.5 rounded-lg font-medium transition items-center space-x-1.5">
+                    <img src="/_static/img/rename.png" alt="" class="w-4 h-4 object-contain shrink-0">
                     <span class="hidden sm:inline">Rinomina</span>
                 </button>
-                <button onclick="deleteSelected()" title="Elimina" class="bg-rose-600 hover:bg-rose-500 text-white text-sm px-2.5 sm:px-3.5 py-1.5 rounded-lg font-medium transition flex items-center space-x-1">
-                    <span>🗑️</span>
+                <button onclick="deleteSelected()" title="Elimina" class="bg-rose-600 hover:bg-rose-500 text-white text-sm px-2.5 sm:px-3.5 py-1.5 rounded-lg font-medium transition flex items-center space-x-1.5">
+                    <img src="/_static/img/Cestino%20viola%20neon%20lucido.png" alt="" class="w-4 h-4 object-contain shrink-0">
                     <span class="hidden sm:inline">Elimina</span>
                 </button>
             </div>
@@ -133,7 +133,7 @@
     <!-- Overlay Drag & Drop file esterni -->
     <div id="dropOverlay" class="fixed inset-0 bg-[#1a0b2e]/85 backdrop-blur-sm border-4 border-dashed border-violet-400 hidden items-center justify-center z-40 pointer-events-none">
         <div class="text-center">
-            <div class="text-6xl mb-3">📥</div>
+            <img src="/_static/img/upload.png" alt="" class="w-16 h-16 object-contain mx-auto mb-3">
             <p class="text-xl font-bold text-purple-50">Rilascia i file qui per caricarli</p>
             <p class="text-sm text-purple-300 mt-1">Verranno salvati nella cartella corrente</p>
         </div>
@@ -158,7 +158,7 @@
         <div class="bg-[#160c24] border border-fuchsia-500/50 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl shadow-fuchsia-950/50">
             <div class="flex justify-between items-center px-5 py-4 border-b border-purple-900/60 bg-gradient-to-r from-fuchsia-950/50 to-purple-950/30">
                 <div class="flex items-center space-x-2">
-                    <span class="text-xl">⏱️</span>
+                    <img src="/_static/img/temporaryAccess.png" alt="" class="w-6 h-6 object-contain shrink-0">
                     <h3 class="font-bold text-purple-100">Accesso Temporaneo (1 Ora)</h3>
                 </div>
                 <button onclick="closeShareModal()" class="text-purple-400 hover:text-white text-2xl leading-none">&times;</button>
@@ -190,8 +190,8 @@
                     <button onclick="copyShareCredentials()" id="copyShareBtn" class="flex-1 bg-violet-600 hover:bg-violet-500 text-white text-sm py-2.5 px-4 rounded-lg font-medium transition">
                         📋 Copia Link e Credenziali
                     </button>
-                    <button onclick="generateNewShareToken()" title="Genera nuove credenziali" class="bg-purple-950 hover:bg-purple-900 border border-purple-800/60 text-purple-200 text-sm py-2.5 px-3 rounded-lg transition">
-                        🔄
+                    <button onclick="generateNewShareToken()" title="Genera nuove credenziali" class="bg-purple-950 hover:bg-purple-900 border border-purple-800/60 text-purple-200 text-sm py-2.5 px-3 rounded-lg transition flex items-center justify-center">
+                        <img src="/_static/img/reload.png" alt="Rigenera" class="w-5 h-5 object-contain">
                     </button>
                 </div>
 
@@ -210,7 +210,7 @@
         <div class="bg-[#160c24] border border-purple-700/70 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
             <div class="flex flex-wrap justify-between items-center gap-2 px-4 sm:px-5 py-3.5 border-b border-purple-900/60">
                 <div class="flex items-center space-x-2">
-                    <span class="text-xl">📜</span>
+                    <img src="/_static/img/log.png" alt="" class="w-6 h-6 object-contain shrink-0">
                     <h3 class="font-bold text-purple-100">Registro attività</h3>
                 </div>
                 <div class="flex items-center space-x-2">
@@ -220,7 +220,7 @@
                         <option value="credentials">Credenziali</option>
                         <option value="files">File</option>
                     </select>
-                    <button onclick="loadActivity()" title="Aggiorna" class="bg-purple-950 hover:bg-purple-900 border border-purple-800/60 text-purple-200 text-xs py-1 px-2.5 rounded-lg transition">🔄</button>
+                    <button onclick="loadActivity()" title="Aggiorna" class="bg-purple-950 hover:bg-purple-900 border border-purple-800/60 text-purple-200 text-xs py-1.5 px-2.5 rounded-lg transition flex items-center justify-center"><img src="/_static/img/reload.png" alt="Aggiorna" class="w-4 h-4 object-contain"></button>
                     <button onclick="closeActivityModal()" class="text-purple-400 hover:text-white text-2xl leading-none pl-1">&times;</button>
                 </div>
             </div>
@@ -233,7 +233,7 @@
         <form onsubmit="submitVaultPassword(event)" class="bg-[#160c24] border border-amber-500/40 rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl shadow-black">
             <div class="flex justify-between items-center px-5 py-4 border-b border-purple-900/60 bg-gradient-to-r from-amber-950/40 to-purple-950/30">
                 <div class="flex items-center space-x-2">
-                    <span class="text-xl">🔒</span>
+                    <img src="/_static/img/cassaforte.png" alt="" class="w-6 h-6 object-contain shrink-0">
                     <h3 id="vaultTitle" class="font-bold text-purple-100">Cassaforte</h3>
                 </div>
                 <button type="button" onclick="cancelVaultPrompt()" class="text-purple-400 hover:text-white text-2xl leading-none">&times;</button>

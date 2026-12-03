@@ -124,10 +124,14 @@ function renderBreadcrumbs(path) {
     const base = inVault ? VAULT_ROOT : '';
     const parts = path.slice(base.length).split('/').filter(Boolean);
 
-    const createCrumb = (label, targetPath, isBold = false) => {
+    const createCrumb = (label, targetPath, isBold = false, iconHtml = '') => {
         const btn = document.createElement('button');
-        btn.innerText = label;
-        btn.className = `px-2 py-1 rounded transition hover:text-purple-100 hover:bg-purple-900/40 ${isBold ? 'font-semibold text-purple-200' : ''}`;
+        btn.className = `px-2 py-1 rounded transition hover:text-purple-100 hover:bg-purple-900/40 flex items-center space-x-1.5 ${isBold ? 'font-semibold text-purple-200' : ''}`;
+        if (iconHtml) {
+            btn.innerHTML = `${iconHtml}<span>${escapeHtml(label)}</span>`;
+        } else {
+            btn.innerText = label;
+        }
         btn.onclick = () => loadDir(targetPath);
 
         if (targetPath !== currentPath) {
@@ -153,8 +157,11 @@ function renderBreadcrumbs(path) {
         return btn;
     };
 
-    const rootLabel = inVault ? '🔒 Cassaforte' : (userRole === 'guest' ? 'File Condivisi' : 'Root');
-    nav.appendChild(createCrumb(rootLabel, inVault ? VAULT_ROOT : '/', true));
+    const rootLabel = inVault ? 'Cassaforte' : (userRole === 'guest' ? 'File Condivisi' : 'Root');
+    const rootIcon = inVault
+        ? iconImg('cassaforte.png', 'w-4 h-4')
+        : (userRole === 'guest' ? iconImg('sharedFiles.png', 'w-4 h-4') : iconImg('homePage.png', 'w-4 h-4'));
+    nav.appendChild(createCrumb(rootLabel, inVault ? VAULT_ROOT : '/', true, rootIcon));
     let acc = base;
     parts.forEach(p => {
         acc += "/" + p;
@@ -206,9 +213,9 @@ function renderGrid(items, isSearchResult = false) {
             openAction = () => loadDir(rawPath);
             if (isSharedRoot) {
                 thumb = `<span class="absolute top-2 right-2 text-[10px] font-semibold uppercase tracking-wider bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/40 px-1.5 py-0.5 rounded-md pointer-events-none">Condivisa</span>
-                         <div class="h-24 sm:h-28 w-full flex items-center justify-center text-5xl group-hover:scale-105 transition pointer-events-none">🌐</div>`;
+                         <div class="h-24 sm:h-28 w-full flex items-center justify-center group-hover:scale-105 transition pointer-events-none">${iconImg('sharedFiles.png', 'w-16 h-16 sm:w-20 sm:h-20')}</div>`;
             } else {
-                thumb = `<div class="h-24 sm:h-28 w-full flex items-center justify-center text-5xl group-hover:scale-105 transition pointer-events-none">📁</div>`;
+                thumb = `<div class="h-24 sm:h-28 w-full flex items-center justify-center group-hover:scale-105 transition pointer-events-none">${iconImg(folderIconName(item), 'w-16 h-16 sm:w-20 sm:h-20')}</div>`;
             }
 
             card.ondragover = (e) => {
@@ -242,10 +249,10 @@ function renderGrid(items, isSearchResult = false) {
                      </div>`;
         } else if (docExts.includes(ext)) {
             openAction = () => openPreview(item.name, cleanUrl, 'doc');
-            thumb = `<div class="h-24 sm:h-28 w-full flex items-center justify-center text-5xl pointer-events-none">📄</div>`;
+            thumb = `<div class="h-24 sm:h-28 w-full flex items-center justify-center group-hover:scale-105 transition pointer-events-none">${iconImg('documentFile.png', 'w-16 h-16 sm:w-20 sm:h-20')}</div>`;
         } else {
             openAction = () => openPreview(item.name, cleanUrl, 'other');
-            thumb = `<div class="h-24 sm:h-28 w-full flex items-center justify-center text-5xl pointer-events-none">📦</div>`;
+            thumb = `<div class="h-24 sm:h-28 w-full flex items-center justify-center group-hover:scale-105 transition pointer-events-none">${iconImg('unknownFile.png', 'w-16 h-16 sm:w-20 sm:h-20')}</div>`;
         }
 
         card.onclick = (e) => handleCardClick(e, index, openAction);

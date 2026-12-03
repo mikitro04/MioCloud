@@ -32,6 +32,16 @@ function escapeHtml(str) {
     }[c]));
 }
 
+// Icone personalizzate in /_static/img/
+function iconImg(filename, sizeClass = 'w-5 h-5', alt = '') {
+    return `<img src="/_static/img/${encodeURIComponent(filename)}" alt="${escapeHtml(alt)}" class="${sizeClass} object-contain shrink-0 pointer-events-none select-none" draggable="false">`;
+}
+
+function folderIconName(item) {
+    if (item && item.is_shared_root) return 'sharedFiles.png';
+    return item && item.is_empty ? 'emptyFolder.png' : 'folder.png';
+}
+
 async function apiFetch(url, options = {}, { handleLocked = true } = {}) {
     const res = await fetch(url, options);
     if (res.status === 401) {

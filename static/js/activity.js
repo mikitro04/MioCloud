@@ -4,19 +4,19 @@ const ACTIVITY_EVENTS = {
     login_ok:            { icon: '🔓', label: 'Accesso',               group: 'access' },
     login_fail:          { icon: '⛔', label: 'Accesso fallito',       group: 'access' },
     ip_blocked:          { icon: '🚫', label: 'IP bloccato',           group: 'access' },
-    logout:              { icon: '🚪', label: 'Uscita',                group: 'access' },
+    logout:              { icon: iconImg('logout.png', 'w-5 h-5'),          label: 'Uscita',                group: 'access' },
     vault_setup:         { icon: '🔐', label: 'Cassaforte creata',     group: 'access' },
     vault_unlock:        { icon: '🔓', label: 'Cassaforte aperta',     group: 'access' },
     vault_unlock_fail:   { icon: '⛔', label: 'Password cassaforte errata', group: 'access' },
-    vault_lock:          { icon: '🔒', label: 'Cassaforte chiusa',     group: 'access' },
-    credentials_created: { icon: '🔑', label: 'Credenziali create',    group: 'credentials' },
+    vault_lock:          { icon: iconImg('cassaforte.png', 'w-5 h-5'),      label: 'Cassaforte chiusa',     group: 'access' },
+    credentials_created: { icon: iconImg('temporaryAccess.png', 'w-5 h-5'), label: 'Credenziali create',    group: 'credentials' },
     credentials_revoked: { icon: '🗝️', label: 'Credenziali revocate',  group: 'credentials' },
-    upload:              { icon: '⬆️', label: 'File caricato',         group: 'files' },
+    upload:              { icon: iconImg('upload.png', 'w-5 h-5'),          label: 'File caricato',         group: 'files' },
     upload_overwrite:    { icon: '♻️', label: 'File sovrascritto',     group: 'files' },
-    mkdir:               { icon: '📁', label: 'Cartella creata',       group: 'files' },
-    rename:              { icon: '✏️', label: 'Rinominato',            group: 'files' },
-    move:                { icon: '📦', label: 'Spostato',              group: 'files' },
-    delete:              { icon: '🗑️', label: 'Eliminato',             group: 'files' },
+    mkdir:               { icon: iconImg('folder.png', 'w-5 h-5'),          label: 'Cartella creata',       group: 'files' },
+    rename:              { icon: iconImg('rename.png', 'w-5 h-5'),          label: 'Rinominato',            group: 'files' },
+    move:                { icon: iconImg('Box.png', 'w-5 h-5'),             label: 'Spostato',              group: 'files' },
+    delete:              { icon: iconImg('Cestino viola neon lucido.png', 'w-5 h-5'), label: 'Eliminato', group: 'files' },
 };
 
 // Eventi da evidenziare in rosso
@@ -78,7 +78,7 @@ function renderActivity() {
             : '<span class="text-purple-400/50">sconosciuto</span>';
         return `
             <div class="flex items-start space-x-3 px-3 py-2.5 rounded-lg border ${isAlert ? 'border-rose-500/30 bg-rose-950/20' : 'border-purple-900/40 bg-[#0a0510]/60'}">
-                <span class="text-lg shrink-0 leading-6">${info.icon}</span>
+                <span class="w-5 h-6 flex items-center justify-center text-lg shrink-0 leading-6">${info.icon}</span>
                 <div class="min-w-0 flex-1">
                     <div class="flex flex-wrap items-baseline justify-between gap-x-3">
                         <span class="text-sm font-medium ${isAlert ? 'text-rose-200' : 'text-purple-100'}">${escapeHtml(info.label)}</span>
@@ -95,7 +95,7 @@ function renderActivity() {
 function createActivityNavItem() {
     const btn = document.createElement('button');
     btn.className = "w-full flex items-center px-3.5 py-2.5 rounded-lg text-sm font-medium transition text-left text-purple-200/80 hover:bg-purple-900/40 hover:text-white border border-transparent space-x-3";
-    btn.innerHTML = `<span class="text-lg shrink-0">📜</span><span class="truncate">Registro attività</span>`;
+    btn.innerHTML = `<span class="w-5 h-5 flex items-center justify-center shrink-0">${iconImg('log.png', 'w-5 h-5')}</span><span class="truncate">Registro attività</span>`;
     btn.onclick = openActivityModal;
     return btn;
 }
