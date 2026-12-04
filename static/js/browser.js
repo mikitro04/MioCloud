@@ -82,7 +82,13 @@ function updateVaultUI() {
     const lockBtn = document.getElementById('vaultLockBtn');
     lockBtn.classList.toggle('hidden', !inVault);
     lockBtn.classList.toggle('flex', inVault);
-    document.getElementById('searchInput').placeholder = inVault ? 'Cerca nella cassaforte...' : 'Cerca nelle cartelle...';
+    const inNotes = isNotesPath(currentPath);
+    const newNoteBtn = document.getElementById('newNoteBtn');
+    newNoteBtn.classList.toggle('hidden', !inNotes);
+    newNoteBtn.classList.toggle('flex', inNotes);
+    document.getElementById('uploadInput').accept = inNotes ? '.txt,.md' : '';
+    document.getElementById('searchInput').placeholder = inVault ? 'Cerca nella cassaforte...'
+        : (inNotes ? 'Cerca nelle note...' : 'Cerca nelle cartelle...');
 }
 
 function applySearchFilter() {
@@ -121,7 +127,8 @@ function renderBreadcrumbs(path) {
     const nav = document.getElementById('breadcrumbs');
     nav.innerHTML = "";
     const inVault = isVaultPath(path);
-    const base = inVault ? VAULT_ROOT : '';
+    const inNotes = isNotesPath(path);
+    const base = inVault ? VAULT_ROOT : (inNotes ? NOTES_ROOT : '');
     const parts = path.slice(base.length).split('/').filter(Boolean);
 
     const createCrumb = (label, targetPath, isBold = false, iconHtml = '') => {
@@ -157,11 +164,12 @@ function renderBreadcrumbs(path) {
         return btn;
     };
 
-    const rootLabel = inVault ? 'Cassaforte' : (userRole === 'guest' ? 'File Condivisi' : 'Root');
+    const rootLabel = inVault ? 'Cassaforte' : (inNotes ? 'Note' : (userRole === 'guest' ? 'File Condivisi' : 'Root'));
     const rootIcon = inVault
         ? iconImg('cassaforte.png', 'w-4 h-4')
+        : inNotes ? iconImg('documentFile.png', 'w-4 h-4')
         : (userRole === 'guest' ? iconImg('sharedFiles.png', 'w-4 h-4') : iconImg('homePage.png', 'w-4 h-4'));
-    nav.appendChild(createCrumb(rootLabel, inVault ? VAULT_ROOT : '/', true, rootIcon));
+    nav.appendChild(createCrumb(rootLabel, inVault ? VAULT_ROOT : (inNotes ? NOTES_ROOT : '/'), true, rootIcon));
     let acc = base;
     parts.forEach(p => {
         acc += "/" + p;
@@ -181,7 +189,8 @@ function renderGrid(items, isSearchResult = false) {
     if (items.length === 0) {
         grid.innerHTML = `<div class="col-span-full text-center py-20 text-purple-400/50">
                             <p class="text-lg">${isSearchResult ? 'Nessun risultato trovato' : 'Cartella vuota'}</p>
-                            <p class="text-sm mt-1">${isSearchResult ? 'Prova con un altro termine di ricerca' : 'Carica o trascina qui dei file'}</p>
+                            <p class="text-sm mt-1">${isSearchResult ? 'Prova con un altro termine di ricerca'
+                                : (isNotesPath(currentPath) ? 'Crea una nota con "Nuova nota" o carica file .txt / .md' : 'Carica o trascina qui dei file')}</p>
                           </div>`;
         return;
     }
@@ -246,6 +255,15 @@ function renderGrid(items, isSearchResult = false) {
             openAction = () => openPreview(item.name, cleanUrl, 'video');
             thumb = `<div class="h-24 sm:h-28 w-full rounded-lg bg-[#0d0714] border border-purple-900/30 flex items-center justify-center relative pointer-events-none">
                         <span class="text-4xl">🎬</span>
+                     </div>`;
+        } else if (isNoteName(item.name) && (isNotesPath(rawPath) || ext === 'md')) {
+            // Nelle note: editor; altrove i .md si vedono formattati (sola lettura)
+            openAction = isNotesPath(rawPath)
+                ? () => openNoteEditor(rawPath)
+                : () => openPreview(item.name, cleanUrl, 'markdown', rawPath);
+            thumb = `<div class="h-24 sm:h-28 w-full flex items-center justify-center group-hover:scale-105 transition pointer-events-none relative">
+                        ${iconImg('documentFile.png', 'w-16 h-16 sm:w-20 sm:h-20')}
+                        <span class="absolute bottom-1 right-1 text-[10px] font-bold uppercase bg-violet-600/80 text-white px-1.5 py-0.5 rounded">${escapeHtml(ext)}</span>
                      </div>`;
         } else if (docExts.includes(ext)) {
             openAction = () => openPreview(item.name, cleanUrl, 'doc');

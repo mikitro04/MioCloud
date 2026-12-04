@@ -95,6 +95,11 @@ async function loadRootSidebar() {
     vaultBtn.ondragover = vaultBtn.ondragleave = vaultBtn.ondrop = null;
     list.appendChild(vaultBtn);
 
+    // Note: anche loro solo da qui, senza trascinamento dentro/fuori
+    const notesBtn = createNavItem('Note', iconImg('documentFile.png', 'w-5 h-5'), NOTES_ROOT);
+    notesBtn.ondragover = notesBtn.ondragleave = notesBtn.ondrop = null;
+    list.appendChild(notesBtn);
+
     if (favorites.length > 0) {
         const favDivider = document.createElement('div');
         favDivider.className = "pt-2 pb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-purple-400/50";

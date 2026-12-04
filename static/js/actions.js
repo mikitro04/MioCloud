@@ -27,7 +27,8 @@ async function renameSelected() {
     } else if (res.status === 409) {
         alert("Esiste già un file o una cartella con questo nome.");
     } else {
-        alert("Errore durante la rinomina.");
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || "Errore durante la rinomina.");
     }
 }
 

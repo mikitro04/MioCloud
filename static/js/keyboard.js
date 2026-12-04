@@ -7,6 +7,17 @@ window.addEventListener('keydown', (e) => {
     const isMoveOpen = !document.getElementById('moveModal').classList.contains('hidden');
     const isActivityOpen = !document.getElementById('activityModal').classList.contains('hidden');
     const isVaultOpen = isVaultModalOpen();
+    const isNoteOpen = isNoteEditorOpen();
+
+    if (isNoteOpen) {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+            e.preventDefault();
+            saveNote();
+        } else if (e.key === 'Escape') {
+            closeNoteEditor();
+        }
+        return;
+    }
 
     if (e.key === 'Escape') {
         if (isVaultOpen) cancelVaultPrompt();

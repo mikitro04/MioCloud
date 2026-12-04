@@ -82,6 +82,10 @@
 
             <!-- Barra azioni standard -->
             <div id="defaultActions" class="flex items-center space-x-2 shrink-0">
+                <button id="newNoteBtn" onclick="createNote()" title="Nuova nota" class="hidden bg-violet-600 hover:bg-violet-500 text-white text-sm px-3 py-1.5 rounded-lg font-medium transition items-center space-x-1.5 shadow-sm shadow-violet-950">
+                    <span class="inline-flex items-center shrink-0"><img src="/_static/img/documentFile.png" alt="" class="w-4 h-4 object-contain"><span class="text-[11px] font-bold leading-none ml-0.5">+</span></span>
+                    <span class="hidden md:inline">Nuova nota</span>
+                </button>
                 <button onclick="createFolder()" title="Nuova Cartella" class="bg-purple-950/80 hover:bg-purple-900/70 border border-purple-800/60 text-purple-100 text-sm px-3 py-1.5 rounded-lg font-medium transition flex items-center space-x-1.5">
                     <span class="inline-flex items-center shrink-0"><img src="/_static/img/emptyFolder.png" alt="" class="w-4 h-4 object-contain"><span class="text-[11px] font-bold leading-none ml-0.5">+</span></span>
                     <span class="hidden md:inline">Nuova Cartella</span>
@@ -89,7 +93,7 @@
                 <label title="Carica file" class="bg-violet-600 hover:bg-violet-500 text-white text-sm px-3 py-1.5 rounded-lg font-medium transition cursor-pointer flex items-center space-x-1.5 shadow-sm shadow-violet-950">
                     <img src="/_static/img/upload.png" alt="" class="w-4 h-4 object-contain shrink-0">
                     <span class="hidden md:inline">Carica</span>
-                    <input type="file" multiple class="hidden" onchange="handleFilesUpload(this.files); this.value='';">
+                    <input id="uploadInput" type="file" multiple class="hidden" onchange="handleFilesUpload(this.files); this.value='';">
                 </label>
                 <button id="vaultLockBtn" onclick="closeVault()" title="Chiudi la cassaforte" class="hidden bg-amber-950/50 hover:bg-amber-900/60 border border-amber-600/50 text-amber-200 text-sm px-3 py-1.5 rounded-lg font-medium transition items-center space-x-1.5">
                     <img src="/_static/img/cassaforte.png" alt="" class="w-4 h-4 object-contain shrink-0">
@@ -267,6 +271,30 @@
         </div>
     </div>
 
+    <!-- Editor delle note (.txt / .md) con anteprima del Markdown -->
+    <div id="noteModal" class="fixed inset-0 bg-black/90 hidden items-center justify-center z-50 p-2 sm:p-4">
+        <div class="bg-[#160c24] border border-purple-800/70 rounded-xl w-full max-w-5xl h-[92vh] flex flex-col overflow-hidden shadow-2xl shadow-purple-950/50">
+            <div class="flex flex-wrap justify-between items-center gap-2 px-4 sm:px-5 py-3 border-b border-purple-900/60">
+                <div class="flex items-center space-x-2 min-w-0">
+                    <img src="/_static/img/documentFile.png" alt="" class="w-5 h-5 object-contain shrink-0">
+                    <span id="noteTitle" class="font-medium truncate text-purple-100 text-sm sm:text-base"></span>
+                    <span id="noteStatus" class="text-xs text-amber-300/80 whitespace-nowrap"></span>
+                </div>
+                <div class="flex items-center space-x-2 shrink-0">
+                    <div id="noteModeSwitch" class="hidden items-center bg-[#0a0510] border border-purple-800/60 rounded-lg p-0.5 space-x-0.5">
+                        <button id="noteEditTab" onclick="setNoteMode('edit')">Modifica</button>
+                        <button id="notePreviewTab" onclick="setNoteMode('preview')">Anteprima</button>
+                    </div>
+                    <button id="noteSaveBtn" onclick="saveNote()" title="Salva (Ctrl+S)" class="text-xs bg-violet-600 hover:bg-violet-500 disabled:opacity-60 text-white px-3 py-1.5 rounded font-medium transition">Salva</button>
+                    <button onclick="closeNoteEditor()" class="text-purple-400 hover:text-white text-2xl leading-none">&times;</button>
+                </div>
+            </div>
+            <textarea id="noteText" spellcheck="false" placeholder="Scrivi qui la tua nota..."
+                      class="flex-1 w-full resize-none bg-[#08040d] text-purple-50 font-mono text-sm leading-relaxed p-4 focus:outline-none select-text placeholder-purple-400/40"></textarea>
+            <div id="notePreview" class="hidden flex-1 overflow-auto bg-[#08040d] p-4 sm:p-6 select-text"><article class="md-body max-w-3xl mx-auto"></article></div>
+        </div>
+    </div>
+
     <!-- L'ordine conta: state.js definisce le variabili usate dagli altri, main.js avvia l'app -->
     <script src="/_static/js/state.js"></script>
     <script src="/_static/js/preview.js"></script>
@@ -276,6 +304,7 @@
     <script src="/_static/js/favorites.js"></script>
     <script src="/_static/js/activity.js"></script>
     <script src="/_static/js/vault.js"></script>
+    <script src="/_static/js/notes.js"></script>
     <script src="/_static/js/password-toggle.js"></script>
     <script src="/_static/js/move.js"></script>
     <script src="/_static/js/actions.js"></script>

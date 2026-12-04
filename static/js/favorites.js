@@ -10,6 +10,7 @@ function previewTypeFor(name) {
     const ext = name.split('.').pop().toLowerCase();
     if (imgExts.includes(ext)) return 'image';
     if (vidExts.includes(ext)) return 'video';
+    if (ext === 'md') return 'markdown';
     if (docExts.includes(ext)) return 'doc';
     return 'other';
 }
@@ -32,7 +33,7 @@ function updateFavoriteButton() {
     const btn = document.getElementById('favoriteBtn');
     const cards = selectedFavoriteCandidates();
     // Nella cassaforte niente preferiti: i nomi finirebbero in chiaro nel file dei preferiti
-    if (userRole !== 'admin' || cards.length === 0 || isVaultPath(currentPath)) {
+    if (userRole !== 'admin' || cards.length === 0 || isVaultPath(currentPath) || isNotesPath(currentPath)) {
         btn.classList.add('hidden');
         btn.classList.remove('flex');
         return;
@@ -93,7 +94,7 @@ function createFavoriteFileItem(fav) {
     `;
     btn.onclick = () => {
         toggleSidebar(false);
-        openPreview(fav.name, encodeWebPath(fav.path), type);
+        openPreview(fav.name, encodeWebPath(fav.path), type, fav.path);
     };
     return btn;
 }

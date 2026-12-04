@@ -238,6 +238,34 @@ def vault_web_path(parts):
     return "/" + "/".join([VAULT_WEB_ROOT] + list(parts))
 
 
+# --- NOTE (solo admin) ---
+# Cartella nascosta ".notes": non compare tra i file normali, si apre solo dalla barra laterale
+# come percorso "/.notes/...". Contiene file di testo (.txt, .md) modificabili dal sito.
+NOTES_WEB_ROOT = ".notes"
+NOTES_DIR = os.path.realpath(os.path.join(BASE_DIR, NOTES_WEB_ROOT))
+os.makedirs(NOTES_DIR, exist_ok=True)
+NOTE_EXTS = {".txt", ".md"}
+NOTE_MAX_BYTES = 2 * 1024 * 1024  # 2 MB: oltre non è più una nota
+
+
+def is_notes_path(rel_path):
+    parts = [p for p in str(rel_path).split("/") if p]
+    return bool(parts) and parts[0] == NOTES_WEB_ROOT
+
+
+def is_note_name(name):
+    return os.path.splitext(name)[1].lower() in NOTE_EXTS
+
+
+def web_path_for(full_path, root_dir):
+    """Percorso nel sito di un file su disco ('/.notes/...' per le note)."""
+    rel = os.path.relpath(full_path, root_dir).replace(os.sep, "/")
+    rel = "" if rel == "." else "/" + rel
+    if root_dir == NOTES_DIR:
+        return "/" + NOTES_WEB_ROOT + rel
+    return rel or "/"
+
+
 def create_vault_session(key):
     token = secrets.token_urlsafe(32)
     with VAULT_SESSIONS_LOCK:
@@ -560,6 +588,11 @@ class CloudHandler(SimpleHTTPRequestHandler):
     def resolve_user_path(self, rel_path, role):
         root_dir = self.get_root_for_role(role)
         clean_rel = rel_path.lstrip("/")
+        if is_notes_path(rel_path):
+            if role != "admin":
+                return None, root_dir
+            root_dir = NOTES_DIR
+            clean_rel = clean_rel[len(NOTES_WEB_ROOT):].lstrip("/")
         target = os.path.realpath(os.path.join(root_dir, clean_rel))
         if target != root_dir and not target.startswith(root_dir + os.sep):
             return None, root_dir
@@ -709,7 +742,7 @@ class CloudHandler(SimpleHTTPRequestHandler):
                     for d in dirs:
                         if query in d.lower():
                             full_p = os.path.join(root, d)
-                            web_p = "/" + os.path.relpath(full_p, root_dir).replace(os.sep, "/")
+                            web_p = web_path_for(full_p, root_dir)
                             results.append({
                                 "name": d,
                                 "is_dir": True,
@@ -724,7 +757,7 @@ class CloudHandler(SimpleHTTPRequestHandler):
                             continue
                         if query in f.lower():
                             full_p = os.path.join(root, f)
-                            web_p = "/" + os.path.relpath(full_p, root_dir).replace(os.sep, "/")
+                            web_p = web_path_for(full_p, root_dir)
                             results.append({
                                 "name": f,
                                 "is_dir": False,
@@ -735,6 +768,26 @@ class CloudHandler(SimpleHTTPRequestHandler):
 
             results.sort(key=lambda x: (not x["is_shared_root"], not x["is_dir"], x["name"].lower()))
             self.send_json(results)
+            return
+
+        if parsed.path == "/_note":
+            # Contenuto di un file di testo (note, oppure .md/.txt da visualizzare), mai dalla cache
+            params = urllib.parse.parse_qs(parsed.query)
+            target, _ = self.resolve_user_path(params.get("path", [""])[0], role)
+            if not target or not os.path.isfile(target) or not is_note_name(target):
+                self.send_error(404)
+                return
+            try:
+                if os.path.getsize(target) > NOTE_MAX_BYTES:
+                    self.send_json({"error": "File troppo grande per l'editor."}, status=413)
+                    return
+                with open(target, "rb") as f:
+                    content = f.read().decode("utf-8", errors="replace")
+                mtime = str(os.stat(target).st_mtime_ns)
+            except OSError:
+                self.send_error(500)
+                return
+            self.send_json({"content": content, "mtime": mtime})
             return
 
         if parsed.path == "/_activity":
@@ -934,6 +987,59 @@ class CloudHandler(SimpleHTTPRequestHandler):
                            extra_headers={"Set-Cookie": f"vault_session={token}; Path=/; HttpOnly; SameSite=Strict"})
             return
 
+        if parsed.path == "/_note/save":
+            if role != "admin":
+                self.send_error(403)
+                return
+            try:
+                if int(self.headers.get("Content-Length", 0)) > NOTE_MAX_BYTES * 3:
+                    self.close_connection = True
+                    self.send_json({"error": "Nota troppo grande (massimo 2 MB)."}, status=413)
+                    return
+                body = self.read_json_body()
+                rel_path = str(body.get("path", ""))
+                content = str(body.get("content", ""))
+            except Exception:
+                self.send_json({"error": "Richiesta non valida"}, status=400)
+                return
+            data = content.encode("utf-8")
+            name = rel_path.rstrip("/").split("/")[-1]
+            if not is_notes_path(rel_path) or not is_safe_name(name) or not is_note_name(name):
+                self.send_json({"error": "Nome non valido: usa l'estensione .txt o .md"}, status=400)
+                return
+            if len(data) > NOTE_MAX_BYTES:
+                self.send_json({"error": "Nota troppo grande (massimo 2 MB)."}, status=413)
+                return
+            target, root_dir = self.resolve_user_path(rel_path, role)
+            if not target or target == root_dir or not os.path.isdir(os.path.dirname(target)):
+                self.send_error(403)
+                return
+            exists = os.path.exists(target)
+            if body.get("create") and exists:
+                self.send_json({"error": "Esiste già una nota con questo nome."}, status=409)
+                return
+            if exists and not os.path.isfile(target):
+                self.send_error(409)
+                return
+            # Se il file è cambiato da quando è stato aperto (es. da un altro dispositivo), non lo sovrascrive
+            expected = body.get("mtime")
+            if exists and expected and not body.get("force") and str(os.stat(target).st_mtime_ns) != str(expected):
+                self.send_json({"error": "La nota è stata modificata altrove."}, status=409)
+                return
+            tmp_path = os.path.join(os.path.dirname(target), f".{name}.{secrets.token_hex(4)}.tmp")
+            try:
+                with open(tmp_path, "wb") as f:
+                    f.write(data)
+                os.replace(tmp_path, target)
+            except OSError:
+                if os.path.exists(tmp_path):
+                    os.remove(tmp_path)
+                self.send_error(500)
+                return
+            self.audit("note_save" if exists else "note_create", session, admin_rel(target))
+            self.send_json({"status": "ok", "mtime": str(os.stat(target).st_mtime_ns)})
+            return
+
         if parsed.path == "/_share_token":
             if role != "admin":
                 self.send_error(403)
@@ -1053,6 +1159,10 @@ class CloudHandler(SimpleHTTPRequestHandler):
                 self.send_json({"moved": [vault_web_path(p) for p in moved], "errors": errors})
                 return
 
+            if any(is_notes_path(s) != is_notes_path(dest_rel) for s in sources):
+                self.send_json({"error": "Non si può spostare dentro o fuori dalle note."}, status=400)
+                return
+
             dest_dir, root_dir = self.resolve_user_path(dest_rel, role)
             if not dest_dir or not os.path.isdir(dest_dir):
                 self.send_error(403)
@@ -1114,6 +1224,10 @@ class CloudHandler(SimpleHTTPRequestHandler):
             old_target, root_dir = self.resolve_user_path(old_rel, role)
             if not old_target or self.is_protected_item(old_target, root_dir, role) or not os.path.exists(old_target):
                 self.send_error(403)
+                return
+
+            if root_dir == NOTES_DIR and os.path.isfile(old_target) and not is_note_name(new_name):
+                self.send_json({"error": "Le note devono avere estensione .txt o .md"}, status=400)
                 return
 
             new_target = os.path.realpath(os.path.join(os.path.dirname(old_target), new_name))
@@ -1187,6 +1301,11 @@ class CloudHandler(SimpleHTTPRequestHandler):
                     self.send_error(409)
                     return
                 self.send_json({"status": "ok"})
+                return
+
+            if is_notes_path(rel_path) and not is_note_name(filename):
+                self.close_connection = True
+                self.send_json({"error": "Nelle note si possono caricare solo file .txt e .md"}, status=400)
                 return
 
             target_dir, _ = self.resolve_user_path(rel_path, role)

@@ -5,6 +5,8 @@ const ACTIVITY_EVENTS = {
     login_fail:          { icon: '⛔', label: 'Accesso fallito',       group: 'access' },
     ip_blocked:          { icon: '🚫', label: 'IP bloccato',           group: 'access' },
     logout:              { icon: iconImg('logout.png', 'w-5 h-5'),          label: 'Uscita',                group: 'access' },
+    note_create:         { icon: '📝', label: 'Nota creata',           group: 'files' },
+    note_save:           { icon: '📝', label: 'Nota modificata',       group: 'files' },
     vault_setup:         { icon: '🔐', label: 'Cassaforte creata',     group: 'access' },
     vault_unlock:        { icon: '🔓', label: 'Cassaforte aperta',     group: 'access' },
     vault_unlock_fail:   { icon: '⛔', label: 'Password cassaforte errata', group: 'access' },

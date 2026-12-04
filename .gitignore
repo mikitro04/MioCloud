@@ -5,6 +5,7 @@
 .favorites.json
 .env
 .vault/
+.notes/
 
 # Dati degli utenti e file temporanei
 File Condivisi/

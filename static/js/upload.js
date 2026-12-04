@@ -2,6 +2,14 @@
 
 async function handleFilesUpload(fileList) {
     if (!fileList || fileList.length === 0) return;
+    if (isNotesPath(currentPath)) {
+        const rejected = Array.from(fileList).filter(f => !isNoteName(f.name));
+        if (rejected.length > 0) {
+            alert(`Nelle note si possono caricare solo file .txt e .md.\nScartati: ${rejected.map(f => f.name).join(', ')}`);
+            fileList = Array.from(fileList).filter(f => isNoteName(f.name));
+            if (fileList.length === 0) return;
+        }
+    }
     const status = document.getElementById('uploadStatus');
     status.classList.remove('hidden');
 

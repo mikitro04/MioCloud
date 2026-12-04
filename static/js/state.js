@@ -20,6 +20,12 @@ let touchStartPos = { x: 0, y: 0 };
 const VAULT_ROOT = '/.vault';
 const isVaultPath = (p) => p === VAULT_ROOT || String(p).startsWith(VAULT_ROOT + '/');
 
+// Note: cartella nascosta raggiungibile solo dalla barra laterale, con file .txt/.md modificabili
+const NOTES_ROOT = '/.notes';
+const isNotesPath = (p) => p === NOTES_ROOT || String(p).startsWith(NOTES_ROOT + '/');
+const noteExts = ['txt', 'md'];
+const isNoteName = (name) => noteExts.includes(String(name).split('.').pop().toLowerCase());
+
 const systemFiles = ['index.html', 'cloud.py', 'vault.py', 'start.sh', 'requirements.txt', '__pycache__', '.temp_tokens.json', '.session_secret'];
 const imgExts = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'];
 const vidExts = ['mp4', 'webm', 'ogg', 'mov'];

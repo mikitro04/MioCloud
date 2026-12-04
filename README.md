@@ -6,6 +6,7 @@ dispositivo tramite browser, oppure installandolo come app sul telefono.
 - **Gestione file**: caricamento (anche trascinando), cartelle, rinomina, spostamento, eliminazione, ricerca, anteprima di immagini, video e documenti.
 - **Accesso ospite temporaneo**: generi credenziali valide 1 ora che vedono **solo** la cartella `File Condivisi`.
 - **Cassaforte cifrata** (solo admin): file e nomi cifrati su disco (AES-256), con una password separata.
+- **Note** (solo admin): cartella nascosta raggiungibile dal menù laterale, con file `.txt` e `.md` modificabili direttamente dal sito; i `.md` si vedono anche formattati (titoli, liste, tabelle, link…).
 - **Preferiti** e **registro attività** (accessi, credenziali, operazioni sui file) visibili solo all'admin.
 - **Accesso da internet** tramite tunnel Cloudflare, senza aprire porte sul router.
 - **App per telefono** (PWA): installabile dalla schermata Home.

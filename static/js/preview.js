@@ -1,6 +1,6 @@
 // Visualizzatore integrato (anteprima file)
 
-function openPreview(name, url, type) {
+function openPreview(name, url, type, rawPath = '') {
     const modal = document.getElementById('modal');
     const body = document.getElementById('modalBody');
     document.getElementById('modalTitle').innerText = name;
@@ -10,6 +10,14 @@ function openPreview(name, url, type) {
         body.innerHTML = `<img src="${url}" class="max-h-[75vh] max-w-full rounded">`;
     } else if (type === 'video') {
         body.innerHTML = `<video src="${url}" controls autoplay class="max-h-[75vh] max-w-full rounded"></video>`;
+    } else if (type === 'markdown') {
+        body.innerHTML = `<div class="text-purple-300/60 text-sm">Caricamento...</div>`;
+        fetchNote(rawPath).then(note => {
+            if (document.getElementById('modalTitle').innerText !== name) return;
+            body.innerHTML = note
+                ? `<article class="md-body w-full self-start max-w-3xl mx-auto select-text">${renderMarkdown(note.content)}</article>`
+                : `<div class="text-rose-300 text-sm">Impossibile aprire il file.</div>`;
+        });
     } else if (type === 'doc') {
         body.innerHTML = `<iframe src="${url}" class="w-full h-[75vh] bg-white rounded"></iframe>`;
     } else {
