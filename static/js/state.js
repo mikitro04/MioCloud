@@ -26,7 +26,7 @@ const isNotesPath = (p) => p === NOTES_ROOT || String(p).startsWith(NOTES_ROOT +
 const noteExts = ['txt', 'md'];
 const isNoteName = (name) => noteExts.includes(String(name).split('.').pop().toLowerCase());
 
-const systemFiles = ['index.html', 'cloud.py', 'vault.py', 'start.sh', 'requirements.txt', '__pycache__', '.temp_tokens.json', '.session_secret'];
+const systemFiles = ['index.html', 'cloud.py', 'vault.py', 'calendar_store.py', 'start.sh', 'requirements.txt', '__pycache__', '.temp_tokens.json', '.session_secret'];
 const imgExts = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'];
 const vidExts = ['mp4', 'webm', 'ogg', 'mov'];
 const docExts = ['pdf', 'txt', 'md', 'json', 'csv', 'xml', 'py', 'js', 'sh'];

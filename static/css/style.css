@@ -90,3 +90,60 @@ body::before {
 .md-body th, .md-body td { border: 1px solid rgba(147, 51, 234, 0.35); padding: 0.4em 0.75em; }
 .md-body th { background: rgba(88, 28, 135, 0.35); font-weight: 600; }
 .md-body tr:nth-child(even) td { background: rgba(88, 28, 135, 0.12); }
+
+/* Nuvoletta delle app: compare dal pulsante in basso a destra, con la punta rivolta verso di esso */
+.apps-menu {
+    transform-origin: bottom right;
+    transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(6px) scale(0.95);
+}
+.apps-menu.open { opacity: 1; visibility: visible; transform: none; }
+.apps-menu::after {
+    content: "";
+    position: absolute;
+    bottom: -7px;
+    right: 1.35rem;
+    width: 12px;
+    height: 12px;
+    background: inherit;
+    border-right: 1px solid rgba(126, 34, 206, 0.6);
+    border-bottom: 1px solid rgba(126, 34, 206, 0.6);
+    transform: rotate(45deg);
+}
+
+/* Icona del calendario con la data di oggi: il testo si adatta alla dimensione dell'icona */
+.cal-icon { position: relative; display: inline-block; container-type: inline-size; pointer-events: none; }
+.cal-icon-month, .cal-icon-day {
+    position: absolute; left: 0; right: 0; text-align: center; line-height: 1;
+    font-family: ui-sans-serif, system-ui, sans-serif; font-weight: 800;
+}
+/* Fascia viola in alto (circa 8%-29% dell'altezza) */
+.cal-icon-month { top: 15%; font-size: 17cqw; color: #fff; letter-spacing: 0.04em; text-shadow: 0 1px 1px rgba(46, 16, 101, 0.6); }
+/* Foglio chiaro sotto (circa 29%-100%) */
+.cal-icon-day { top: 40%; font-size: 46cqw; color: #3b0764; }
+
+/* Pagina del calendario */
+.cal-input {
+    width: 100%; background: #0a0510; border: 1px solid rgba(107, 33, 168, 0.7); border-radius: 0.5rem;
+    padding: 0.5rem 0.75rem; color: #f3e8ff; font-size: 0.875rem; color-scheme: dark;
+}
+.cal-input:focus { outline: none; border-color: #8b5cf6; }
+.cal-input::placeholder { color: rgba(192, 132, 252, 0.4); }
+.cal-scroll { scrollbar-width: thin; scrollbar-color: rgba(126, 34, 206, 0.5) transparent; }
+
+/* Barre degli eventi nella vista del mese: sotto il numero del giorno, una corsia ogni 18px */
+.cal-bars { top: 2.35rem; grid-auto-rows: 18px; }
+.cal-bar { height: 18px; line-height: 18px; white-space: nowrap; }
+.cal-day { min-height: 7.2rem; }
+@media (max-width: 639px) { .cal-day { min-height: 3.5rem; } }
+
+/* Tendine del calendario (filtri, risultati della ricerca) */
+.cal-pop {
+    transform-origin: top right;
+    transition: opacity 0.12s ease, transform 0.12s ease, visibility 0.12s;
+    opacity: 0; visibility: hidden; transform: translateY(-4px) scale(0.98);
+}
+.cal-pop.open { opacity: 1; visibility: visible; transform: none; }
+.cal-mark { background: rgba(139, 92, 246, 0.45); color: #fff; border-radius: 0.2em; padding: 0 0.1em; }

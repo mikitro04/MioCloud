@@ -19,7 +19,7 @@ async function openMoveModal() {
         const homeLabel = inVault ? 'Cassaforte' : (inNotes ? 'Note' : (userRole === 'guest' ? 'File Condivisi (Home)' : 'Root (Home)'));
         const homeIcon = inVault
             ? iconImg('cassaforte.png', 'w-5 h-5')
-            : inNotes ? iconImg('documentFile.png', 'w-5 h-5')
+            : inNotes ? iconImg('notes.png', 'w-5 h-5')
             : (userRole === 'guest' ? iconImg('sharedFiles.png', 'w-5 h-5') : iconImg('homePage.png', 'w-5 h-5'));
         destinations.push({ label: homeLabel, icon: homeIcon, path: home });
         const parent = currentPath.substring(0, currentPath.lastIndexOf('/')) || '/';

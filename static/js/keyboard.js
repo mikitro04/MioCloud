@@ -8,6 +8,7 @@ window.addEventListener('keydown', (e) => {
     const isActivityOpen = !document.getElementById('activityModal').classList.contains('hidden');
     const isVaultOpen = isVaultModalOpen();
     const isNoteOpen = isNoteEditorOpen();
+    const isAppsOpen = isAppsMenuOpen();
 
     if (isNoteOpen) {
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
@@ -21,6 +22,7 @@ window.addEventListener('keydown', (e) => {
 
     if (e.key === 'Escape') {
         if (isVaultOpen) cancelVaultPrompt();
+        else if (isAppsOpen) toggleAppsMenu(false);
         else if (isModalOpen) closeModal();
         else if (isActivityOpen) closeActivityModal();
         else if (isShareOpen) closeShareModal();
@@ -34,7 +36,7 @@ window.addEventListener('keydown', (e) => {
         return;
     }
 
-    if (isSearchFocused || isModalOpen || isShareOpen || isMoveOpen || isActivityOpen || isVaultOpen || isSidebarOpen) return;
+    if (isSearchFocused || isModalOpen || isShareOpen || isMoveOpen || isActivityOpen || isVaultOpen || isSidebarOpen || isAppsOpen) return;
 
     if (e.key === 'Delete' && selectedIndices.size > 0) {
         deleteSelected();

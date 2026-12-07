@@ -83,7 +83,7 @@
             <!-- Barra azioni standard -->
             <div id="defaultActions" class="flex items-center space-x-2 shrink-0">
                 <button id="newNoteBtn" onclick="createNote()" title="Nuova nota" class="hidden bg-violet-600 hover:bg-violet-500 text-white text-sm px-3 py-1.5 rounded-lg font-medium transition items-center space-x-1.5 shadow-sm shadow-violet-950">
-                    <span class="inline-flex items-center shrink-0"><img src="/_static/img/documentFile.png" alt="" class="w-4 h-4 object-contain"><span class="text-[11px] font-bold leading-none ml-0.5">+</span></span>
+                    <span class="inline-flex items-center shrink-0"><img src="/_static/img/notes.png" alt="" class="w-4 h-4 object-contain"><span class="text-[11px] font-bold leading-none ml-0.5">+</span></span>
                     <span class="hidden md:inline">Nuova nota</span>
                 </button>
                 <button onclick="createFolder()" title="Nuova Cartella" class="bg-purple-950/80 hover:bg-purple-900/70 border border-purple-800/60 text-purple-100 text-sm px-3 py-1.5 rounded-lg font-medium transition flex items-center space-x-1.5">
@@ -95,8 +95,10 @@
                     <span class="hidden md:inline">Carica</span>
                     <input id="uploadInput" type="file" multiple class="hidden" onchange="handleFilesUpload(this.files); this.value='';">
                 </label>
-                <button id="vaultLockBtn" onclick="closeVault()" title="Chiudi la cassaforte" class="hidden bg-amber-950/50 hover:bg-amber-900/60 border border-amber-600/50 text-amber-200 text-sm px-3 py-1.5 rounded-lg font-medium transition items-center space-x-1.5">
-                    <img src="/_static/img/cassaforte.png" alt="" class="w-4 h-4 object-contain shrink-0">
+                <button id="vaultLockBtn" onclick="closeVault()" title="Chiudi la cassaforte" class="hidden bg-amber-950/50 hover:bg-amber-900/60 border border-amber-600/50 text-amber-200 text-sm px-3 py-1.5 rounded-lg font-medium transition items-center space-x-1.5 group">
+                    <!-- Cassaforte aperta: lucchetto aperto; passandoci sopra si chiude, a indicare l'azione -->
+                    <img src="/_static/img/lucchettoAperto.png" alt="" class="w-4 h-4 object-contain shrink-0 group-hover:hidden">
+                    <img src="/_static/img/lucchetto.png" alt="" class="w-4 h-4 object-contain shrink-0 hidden group-hover:block !ml-0">
                     <span class="hidden md:inline">Chiudi cassaforte</span>
                 </button>
                 <a href="/_logout" title="Esci" class="bg-purple-950/60 hover:bg-rose-950/60 border border-purple-800/50 hover:border-rose-500/50 text-purple-300 hover:text-rose-200 text-sm px-2.5 py-1.5 rounded-lg font-medium transition flex items-center justify-center">
@@ -130,7 +132,7 @@
         </div>
     </header>
 
-    <main id="workspace" class="max-w-7xl mx-auto p-3.5 sm:p-6 min-h-[calc(100vh-73px)]">
+    <main id="workspace" class="max-w-7xl mx-auto p-3.5 sm:p-6 pb-24 sm:pb-28 min-h-[calc(100vh-73px)]">
         <div id="grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-3 sm:gap-4"></div>
     </main>
 
@@ -237,7 +239,7 @@
         <form onsubmit="submitVaultPassword(event)" class="bg-[#160c24] border border-amber-500/40 rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl shadow-black">
             <div class="flex justify-between items-center px-5 py-4 border-b border-purple-900/60 bg-gradient-to-r from-amber-950/40 to-purple-950/30">
                 <div class="flex items-center space-x-2">
-                    <img src="/_static/img/cassaforte.png" alt="" class="w-6 h-6 object-contain shrink-0">
+                    <img src="/_static/img/lucchetto.png" alt="" class="w-6 h-6 object-contain shrink-0">
                     <h3 id="vaultTitle" class="font-bold text-purple-100">Cassaforte</h3>
                 </div>
                 <button type="button" onclick="cancelVaultPrompt()" class="text-purple-400 hover:text-white text-2xl leading-none">&times;</button>
@@ -276,7 +278,7 @@
         <div class="bg-[#160c24] border border-purple-800/70 rounded-xl w-full max-w-5xl h-[92vh] flex flex-col overflow-hidden shadow-2xl shadow-purple-950/50">
             <div class="flex flex-wrap justify-between items-center gap-2 px-4 sm:px-5 py-3 border-b border-purple-900/60">
                 <div class="flex items-center space-x-2 min-w-0">
-                    <img src="/_static/img/documentFile.png" alt="" class="w-5 h-5 object-contain shrink-0">
+                    <img src="/_static/img/notes.png" alt="" class="w-5 h-5 object-contain shrink-0">
                     <span id="noteTitle" class="font-medium truncate text-purple-100 text-sm sm:text-base"></span>
                     <span id="noteStatus" class="text-xs text-amber-300/80 whitespace-nowrap"></span>
                 </div>
@@ -295,6 +297,18 @@
         </div>
     </div>
 
+    <!-- Pulsante "App" in basso a destra (solo admin): nuvoletta con cassaforte, registro, note e link al progetto -->
+    <div id="appsLauncher" class="hidden fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-30">
+        <div id="appsMenu" role="menu" aria-label="Applicazioni" class="apps-menu absolute bottom-full right-0 mb-3 w-64 bg-[#1a0e2b]/95 backdrop-blur-md border border-purple-700/60 rounded-2xl p-3 shadow-2xl shadow-black/70">
+            <div class="px-1 pb-2 text-[11px] font-semibold uppercase tracking-wider text-purple-400/60">Applicazioni</div>
+            <div id="appsGrid" class="grid grid-cols-3 gap-1.5"></div>
+        </div>
+        <button id="appsBtn" onclick="toggleAppsMenu()" title="Applicazioni" aria-haspopup="true" aria-expanded="false" aria-controls="appsMenu"
+                class="w-14 h-14 rounded-2xl bg-[#1f1033] hover:bg-[#2a1645] border border-purple-600/60 hover:border-violet-400 shadow-lg shadow-black/60 flex items-center justify-center transition">
+            <img src="/_static/img/apps.png" alt="Applicazioni" class="w-7 h-7 object-contain pointer-events-none" draggable="false">
+        </button>
+    </div>
+
     <!-- L'ordine conta: state.js definisce le variabili usate dagli altri, main.js avvia l'app -->
     <script src="/_static/js/state.js"></script>
     <script src="/_static/js/preview.js"></script>
@@ -305,6 +319,8 @@
     <script src="/_static/js/activity.js"></script>
     <script src="/_static/js/vault.js"></script>
     <script src="/_static/js/notes.js"></script>
+    <script src="/_static/js/calendar.js"></script>
+    <script src="/_static/js/apps.js"></script>
     <script src="/_static/js/password-toggle.js"></script>
     <script src="/_static/js/move.js"></script>
     <script src="/_static/js/actions.js"></script>

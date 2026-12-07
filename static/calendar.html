@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="it" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Calendario · My Personal Cloud</title>
+    <link rel="icon" type="image/png" href="/_static/img/calendar.png">
+    <link rel="manifest" href="/_static/manifest.webmanifest">
+    <meta name="theme-color" content="#160c24">
+    <link rel="apple-touch-icon" href="/_static/img/apple-touch-icon.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/_static/css/style.css">
+</head>
+<body class="bg-[#0d0714] text-purple-50 min-h-screen font-sans relative overflow-x-hidden lg:overflow-hidden">
+
+    <!-- Header -->
+    <header class="bg-[#160c24]/95 backdrop-blur-md border-b border-purple-900/50 px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2.5 sticky top-0 z-20">
+        <div class="flex items-center space-x-2.5 min-w-0">
+            <a href="/" title="Torna al cloud" class="p-2 rounded-lg text-purple-200 hover:text-white hover:bg-purple-900/50 border border-transparent hover:border-purple-800/60 transition shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg>
+            </a>
+            <span id="headerIcon" class="shrink-0"></span>
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-purple-100">Calendario</h1>
+        </div>
+
+        <div class="flex items-center space-x-1.5 order-3 sm:order-none w-full sm:w-auto justify-center">
+            <button onclick="shiftMonth(-1)" title="Mese precedente" class="w-9 h-9 rounded-lg text-purple-200 hover:bg-purple-900/50 text-xl leading-none">&lsaquo;</button>
+            <h2 id="monthTitle" class="min-w-[11rem] text-center font-semibold text-purple-50"></h2>
+            <button onclick="shiftMonth(1)" title="Mese successivo" class="w-9 h-9 rounded-lg text-purple-200 hover:bg-purple-900/50 text-xl leading-none">&rsaquo;</button>
+            <button onclick="goToday()" class="ml-1 bg-purple-950/80 hover:bg-purple-900/70 border border-purple-800/60 text-purple-100 text-sm px-3 py-1.5 rounded-lg font-medium transition">Oggi</button>
+        </div>
+
+        <div class="flex items-center space-x-2 shrink-0">
+            <div id="searchBox" class="relative">
+                <span class="absolute inset-y-0 left-2.5 flex items-center text-purple-400/60 text-sm pointer-events-none">🔍</span>
+                <input id="searchInput" type="search" autocomplete="off" placeholder="Cerca evento..." oninput="onSearchInput()" onfocus="onSearchInput()"
+                       class="bg-[#0a0510] border border-purple-800/60 focus:border-violet-500 focus:outline-none text-sm rounded-lg pl-8 pr-2 py-1.5 w-36 sm:w-56 sm:focus:w-64 text-purple-100 placeholder-purple-400/40 transition-all">
+                <div id="searchResults" class="cal-pop absolute right-0 top-full mt-1.5 w-[min(24rem,calc(100vw-1.5rem))] max-h-[70vh] overflow-y-auto cal-scroll bg-[#1a0e2b]/95 backdrop-blur-md border border-purple-700/60 rounded-xl p-1.5 shadow-2xl shadow-black/70 z-30"></div>
+            </div>
+            <button onclick="openTypesModal()" title="Tipi di evento e colori" class="bg-purple-950/80 hover:bg-purple-900/70 border border-purple-800/60 text-purple-100 text-sm px-3 py-1.5 rounded-lg font-medium transition flex items-center space-x-1.5">
+                <span class="flex -space-x-1"><span class="w-3 h-3 rounded-full bg-green-500 ring-1 ring-[#160c24]"></span><span class="w-3 h-3 rounded-full bg-violet-300 ring-1 ring-[#160c24]"></span><span class="w-3 h-3 rounded-full bg-red-500 ring-1 ring-[#160c24]"></span></span>
+                <span class="hidden md:inline">Tipi</span>
+            </button>
+            <button onclick="openEventForm()" title="Nuovo evento" class="bg-violet-600 hover:bg-violet-500 text-white text-sm px-3 py-1.5 rounded-lg font-medium transition shadow-sm shadow-violet-950 flex items-center space-x-1">
+                <span class="text-lg leading-none">+</span><span class="hidden md:inline">Nuovo evento</span>
+            </button>
+        </div>
+    </header>
+
+    <div class="flex flex-col lg:flex-row lg:h-[calc(100vh-61px)]">
+        <!-- Agenda: oggi e i giorni successivi con impegni -->
+        <aside class="order-2 lg:order-1 lg:w-80 xl:w-96 shrink-0 bg-[#130a1f]/90 border-t lg:border-t-0 lg:border-r border-purple-900/60 flex flex-col lg:h-full">
+            <div class="relative px-4 py-2.5 border-b border-purple-900/50 flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-purple-400/60">Prossimi impegni</span>
+                <button id="filterBtn" onclick="toggleFilterMenu()" title="Filtra per tipo" aria-haspopup="true" aria-expanded="false"
+                        class="flex items-center gap-1.5 text-xs text-purple-200 hover:text-white bg-purple-950/70 hover:bg-purple-900/60 border border-purple-800/60 rounded-lg px-2.5 py-1 transition">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 5h18l-7 8v5l-4 2v-7L3 5z"></path></svg>
+                    <span>Filtri</span>
+                    <span id="filterBadge" class="hidden flex -space-x-1"></span>
+                </button>
+                <div id="filterMenu" class="cal-pop absolute right-3 top-full mt-1.5 w-60 bg-[#1a0e2b]/95 backdrop-blur-md border border-purple-700/60 rounded-xl p-2 shadow-2xl shadow-black/70 z-30">
+                    <div class="flex items-center justify-between px-1.5 pb-1.5">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-purple-400/60">Mostra solo</span>
+                        <button onclick="clearAgendaFilter()" class="text-xs text-violet-300 hover:text-white">Tutti</button>
+                    </div>
+                    <div id="filterList" class="space-y-0.5"></div>
+                </div>
+            </div>
+            <div id="agenda" class="flex-1 lg:overflow-y-auto p-3 space-y-4 cal-scroll"></div>
+        </aside>
+
+        <!-- Mese -->
+        <main class="order-1 lg:order-2 flex-1 min-w-0 flex flex-col p-2 sm:p-4 lg:h-full lg:overflow-y-auto cal-scroll">
+            <div id="typeLegend" class="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 pb-2 text-xs text-purple-200/80"></div>
+            <div class="grid grid-cols-7 text-center text-[11px] font-semibold uppercase tracking-wider pb-1" id="weekdayRow"></div>
+            <div id="monthGrid" class="flex flex-col gap-px bg-purple-900/40 border border-purple-900/40 rounded-xl overflow-hidden flex-1 min-h-[26rem]"></div>
+        </main>
+    </div>
+
+    <!-- Dettaglio evento -->
+    <div id="eventModal" class="cal-modal fixed inset-0 bg-black/80 backdrop-blur-xs hidden items-center justify-center z-50 p-4" onclick="if (event.target === this) closeModal('eventModal')">
+        <div class="bg-[#160c24] border border-purple-700/70 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+            <div class="flex items-start justify-between gap-3 px-5 py-4 border-b border-purple-900/60">
+                <div class="flex items-start space-x-3 min-w-0">
+                    <span id="eventColor" class="w-3.5 h-3.5 rounded-full mt-1.5 shrink-0"></span>
+                    <h3 id="eventTitle" class="font-bold text-purple-50 text-lg leading-snug break-words"></h3>
+                </div>
+                <button onclick="closeModal('eventModal')" class="text-purple-400 hover:text-white text-2xl leading-none">&times;</button>
+            </div>
+            <div class="p-5 space-y-3 text-sm">
+                <p id="eventWhen" class="text-purple-100"></p>
+                <p id="eventLocation" class="hidden text-purple-200/80 break-words"></p>
+                <p id="eventDescription" class="hidden text-purple-200/70 whitespace-pre-wrap break-words max-h-48 overflow-y-auto select-text"></p>
+                <div class="flex items-center gap-2 pt-1">
+                    <label for="eventType" class="text-xs text-purple-400/70">Tipo</label>
+                    <select id="eventType" onchange="changeEventType()" class="flex-1 bg-[#0a0510] border border-purple-800/70 focus:border-violet-500 focus:outline-none rounded-lg px-2 py-1.5 text-sm text-purple-100"></select>
+                </div>
+                <p id="eventSource" class="text-[11px] text-purple-400/50"></p>
+                <div id="eventActions" class="hidden flex items-center gap-2 pt-2 border-t border-purple-900/40">
+                    <button onclick="editCurrentEvent()" class="flex-1 bg-purple-950 hover:bg-purple-900 border border-purple-800/60 text-purple-100 text-sm py-2 rounded-lg transition">Modifica</button>
+                    <button onclick="deleteCurrentEvent()" class="flex-1 bg-rose-600/90 hover:bg-rose-500 text-white text-sm py-2 rounded-lg transition">Elimina</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tutti gli eventi di un giorno -->
+    <div id="dayModal" class="cal-modal fixed inset-0 bg-black/80 backdrop-blur-xs hidden items-center justify-center z-40 p-4" onclick="if (event.target === this) closeModal('dayModal')">
+        <div class="bg-[#160c24] border border-purple-700/70 rounded-2xl w-full max-w-md max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-purple-900/60">
+                <h3 id="dayTitle" class="font-bold text-purple-50"></h3>
+                <button onclick="closeModal('dayModal')" class="text-purple-400 hover:text-white text-2xl leading-none">&times;</button>
+            </div>
+            <div id="dayList" class="p-3 space-y-1.5 overflow-y-auto"></div>
+            <div class="p-3 border-t border-purple-900/50">
+                <button id="dayAddBtn" class="w-full bg-violet-600 hover:bg-violet-500 text-white text-sm py-2 rounded-lg font-medium transition">+ Aggiungi un evento in questo giorno</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Nuovo / modifica evento -->
+    <div id="formModal" class="cal-modal fixed inset-0 bg-black/80 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
+        <form onsubmit="submitEventForm(event)" class="bg-[#160c24] border border-purple-700/70 rounded-2xl w-full max-w-md max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-purple-900/60">
+                <h3 id="formTitle" class="font-bold text-purple-50">Nuovo evento</h3>
+                <button type="button" onclick="closeModal('formModal')" class="text-purple-400 hover:text-white text-2xl leading-none">&times;</button>
+            </div>
+            <div class="p-5 space-y-3 overflow-y-auto text-sm">
+                <input id="fTitle" required maxlength="200" placeholder="Titolo" class="cal-input text-base font-medium">
+                <select id="fType" class="cal-input"></select>
+                <label class="flex items-center gap-2 text-purple-200 cursor-pointer select-none">
+                    <input id="fAllDay" type="checkbox" onchange="updateFormTimes()" class="accent-violet-500 w-4 h-4"> Tutto il giorno
+                </label>
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="text-xs text-purple-400/70">Inizio<input id="fStartDate" type="date" required onchange="syncEndDate()" class="cal-input mt-1"></label>
+                    <label class="text-xs text-purple-400/70 cal-time">Ora<input id="fStartTime" type="time" class="cal-input mt-1"></label>
+                    <label class="text-xs text-purple-400/70">Fine<input id="fEndDate" type="date" required class="cal-input mt-1"></label>
+                    <label class="text-xs text-purple-400/70 cal-time">Ora<input id="fEndTime" type="time" class="cal-input mt-1"></label>
+                </div>
+                <select id="fRepeat" class="cal-input">
+                    <option value="">Non si ripete</option>
+                    <option value="daily">Ogni giorno</option>
+                    <option value="weekly">Ogni settimana</option>
+                    <option value="monthly">Ogni mese</option>
+                    <option value="yearly">Ogni anno</option>
+                </select>
+                <input id="fLocation" maxlength="300" placeholder="Luogo (facoltativo)" class="cal-input">
+                <textarea id="fDescription" rows="3" maxlength="4000" placeholder="Descrizione (facoltativa)" class="cal-input resize-y"></textarea>
+                <p id="formError" class="hidden text-xs text-rose-300"></p>
+            </div>
+            <div class="flex items-center gap-2 p-4 border-t border-purple-900/50">
+                <button type="button" onclick="closeModal('formModal')" class="flex-1 bg-purple-950 hover:bg-purple-900 border border-purple-800/60 text-purple-200 text-sm py-2.5 rounded-lg transition">Annulla</button>
+                <button id="formSubmit" type="submit" class="flex-1 bg-violet-600 hover:bg-violet-500 disabled:opacity-60 text-white text-sm py-2.5 rounded-lg font-medium transition">Salva</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Tipi di evento e colori -->
+    <div id="typesModal" class="cal-modal fixed inset-0 bg-black/80 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
+        <div class="bg-[#160c24] border border-purple-700/70 rounded-2xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-purple-900/60">
+                <h3 class="font-bold text-purple-50">Tipi di evento</h3>
+                <button onclick="closeModal('typesModal')" class="text-purple-400 hover:text-white text-2xl leading-none">&times;</button>
+            </div>
+            <div class="p-4 space-y-2 overflow-y-auto">
+                <p class="text-xs text-purple-300/70 pb-1">Scegli nome e colore. Gli eventi di un tipo eliminato diventano "Eventi generici" (o il primo tipo della lista).</p>
+                <div id="typesList" class="space-y-2"></div>
+                <button onclick="addTypeRow()" class="w-full border border-dashed border-purple-700/70 hover:border-violet-400 text-purple-200 hover:text-white text-sm py-2 rounded-lg transition">+ Aggiungi tipo</button>
+                <p id="typesError" class="hidden text-xs text-rose-300"></p>
+            </div>
+            <div class="flex items-center gap-2 p-4 border-t border-purple-900/50">
+                <button onclick="closeModal('typesModal')" class="flex-1 bg-purple-950 hover:bg-purple-900 border border-purple-800/60 text-purple-200 text-sm py-2.5 rounded-lg transition">Annulla</button>
+                <button onclick="saveTypes()" class="flex-1 bg-violet-600 hover:bg-violet-500 text-white text-sm py-2.5 rounded-lg font-medium transition">Salva</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/_static/js/state.js"></script>
+    <script src="/_static/js/calendar.js"></script>
+    <script src="/_static/js/calendar-page.js"></script>
+    <script src="/_static/js/pwa.js"></script>
+</body>
+</html>

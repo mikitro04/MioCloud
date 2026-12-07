@@ -167,7 +167,7 @@ function renderBreadcrumbs(path) {
     const rootLabel = inVault ? 'Cassaforte' : (inNotes ? 'Note' : (userRole === 'guest' ? 'File Condivisi' : 'Root'));
     const rootIcon = inVault
         ? iconImg('cassaforte.png', 'w-4 h-4')
-        : inNotes ? iconImg('documentFile.png', 'w-4 h-4')
+        : inNotes ? iconImg('notes.png', 'w-4 h-4')
         : (userRole === 'guest' ? iconImg('sharedFiles.png', 'w-4 h-4') : iconImg('homePage.png', 'w-4 h-4'));
     nav.appendChild(createCrumb(rootLabel, inVault ? VAULT_ROOT : (inNotes ? NOTES_ROOT : '/'), true, rootIcon));
     let acc = base;

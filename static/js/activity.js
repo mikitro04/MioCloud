@@ -7,10 +7,15 @@ const ACTIVITY_EVENTS = {
     logout:              { icon: iconImg('logout.png', 'w-5 h-5'),          label: 'Uscita',                group: 'access' },
     note_create:         { icon: '📝', label: 'Nota creata',           group: 'files' },
     note_save:           { icon: '📝', label: 'Nota modificata',       group: 'files' },
-    vault_setup:         { icon: '🔐', label: 'Cassaforte creata',     group: 'access' },
-    vault_unlock:        { icon: '🔓', label: 'Cassaforte aperta',     group: 'access' },
+    calendar_event_create: { icon: iconImg('calendar.png', 'w-5 h-5'), label: 'Evento creato',       group: 'files' },
+    calendar_event_update: { icon: iconImg('calendar.png', 'w-5 h-5'), label: 'Evento modificato',   group: 'files' },
+    calendar_event_delete: { icon: iconImg('calendar.png', 'w-5 h-5'), label: 'Evento eliminato',    group: 'files' },
+    calendar_event_type:   { icon: iconImg('calendar.png', 'w-5 h-5'), label: 'Tipo evento cambiato', group: 'files' },
+    calendar_types:        { icon: iconImg('calendar.png', 'w-5 h-5'), label: 'Tipi del calendario', group: 'files' },
+    vault_setup:         { icon: iconImg('cassaforte.png', 'w-5 h-5'), label: 'Cassaforte creata',     group: 'access' },
+    vault_unlock:        { icon: iconImg('lucchettoAperto.png', 'w-5 h-5'), label: 'Cassaforte aperta',     group: 'access' },
     vault_unlock_fail:   { icon: '⛔', label: 'Password cassaforte errata', group: 'access' },
-    vault_lock:          { icon: iconImg('cassaforte.png', 'w-5 h-5'),      label: 'Cassaforte chiusa',     group: 'access' },
+    vault_lock:          { icon: iconImg('lucchetto.png', 'w-5 h-5'),      label: 'Cassaforte chiusa',     group: 'access' },
     credentials_created: { icon: iconImg('temporaryAccess.png', 'w-5 h-5'), label: 'Credenziali create',    group: 'credentials' },
     credentials_revoked: { icon: '🗝️', label: 'Credenziali revocate',  group: 'credentials' },
     upload:              { icon: iconImg('upload.png', 'w-5 h-5'),          label: 'File caricato',         group: 'files' },
@@ -91,13 +96,4 @@ function renderActivity() {
                 </div>
             </div>`;
     }).join('');
-}
-
-// Voce del menù laterale, subito sotto "File Condivisi"
-function createActivityNavItem() {
-    const btn = document.createElement('button');
-    btn.className = "w-full flex items-center px-3.5 py-2.5 rounded-lg text-sm font-medium transition text-left text-purple-200/80 hover:bg-purple-900/40 hover:text-white border border-transparent space-x-3";
-    btn.innerHTML = `<span class="w-5 h-5 flex items-center justify-center shrink-0">${iconImg('log.png', 'w-5 h-5')}</span><span class="truncate">Registro attività</span>`;
-    btn.onclick = openActivityModal;
-    return btn;
 }

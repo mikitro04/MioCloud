@@ -3,6 +3,7 @@ import hmac
 import json
 import mimetypes
 import time
+import datetime
 import shutil
 import hashlib
 import socket
@@ -15,6 +16,7 @@ from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from cryptography.exceptions import InvalidTag
 
 from vault import Vault, VaultError, MIN_PASSWORD_LEN
+from calendar_store import CalendarStore, CalendarError
 
 socket.setdefaulttimeout(20)
 
@@ -30,7 +32,7 @@ SECRET_FILE = os.path.join(BASE_DIR, ".session_secret")
 STATIC_DIR = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static"))
 STATIC_URL_PREFIX = "/_static/"
 
-SYSTEM_FILES = {"index.html", "cloud.py", "vault.py", "start.sh", "requirements.txt", "__pycache__",
+SYSTEM_FILES = {"index.html", "cloud.py", "vault.py", "calendar_store.py", "start.sh", "requirements.txt", "__pycache__",
                 ".temp_tokens.json", ".session_secret", ".env"}
 
 # CREDENZIALI ADMIN
@@ -246,6 +248,12 @@ NOTES_DIR = os.path.realpath(os.path.join(BASE_DIR, NOTES_WEB_ROOT))
 os.makedirs(NOTES_DIR, exist_ok=True)
 NOTE_EXTS = {".txt", ".md"}
 NOTE_MAX_BYTES = 2 * 1024 * 1024  # 2 MB: oltre non è più una nota
+
+
+# --- CALENDARIO (solo admin) ---
+# Cartella nascosta ".calendar": file .ics esportati (sola lettura) + data.json con tipi ed eventi del sito
+CALENDAR_DIR = os.path.realpath(os.path.join(BASE_DIR, ".calendar"))
+CALENDAR = CalendarStore(CALENDAR_DIR)
 
 
 def is_notes_path(rel_path):
@@ -649,11 +657,16 @@ class CloudHandler(SimpleHTTPRequestHandler):
         if (req_first in SYSTEM_FILES and req_first != "index.html") or req_base.startswith("."):
             self.send_error(403)
             return
+        # Cartelle nascoste (calendario, .git, ...): mai scaricabili direttamente.
+        # Fanno eccezione le note (file normali) e la cassaforte (gestita più avanti, con la sua chiave)
+        if req_first.startswith(".") and req_first not in {NOTES_WEB_ROOT, VAULT_WEB_ROOT}:
+            self.send_error(403)
+            return
 
         session = self.get_session()
 
         if not session:
-            if parsed.path in {"/", "/index.html", "/login"}:
+            if parsed.path in {"/", "/index.html", "/login", "/_calendar"}:
                 self.send_page("login.html")
             else:
                 self.send_json({"error": "Non autenticato"}, status=401)
@@ -768,6 +781,41 @@ class CloudHandler(SimpleHTTPRequestHandler):
 
             results.sort(key=lambda x: (not x["is_shared_root"], not x["is_dir"], x["name"].lower()))
             self.send_json(results)
+            return
+
+        if parsed.path == "/_calendar":
+            if role != "admin":
+                self.send_response(302)
+                self.send_header("Location", "/")
+                self.end_headers()
+                return
+            self.send_page("calendar.html")
+            return
+
+        if parsed.path == "/_calendar/events":
+            if role != "admin":
+                self.send_error(403)
+                return
+            params = urllib.parse.parse_qs(parsed.query)
+            try:
+                start = datetime.date.fromisoformat(params.get("start", [""])[0])
+                end = datetime.date.fromisoformat(params.get("end", [""])[0])
+                self.send_json(CALENDAR.list_events(start, end))
+            except (ValueError, CalendarError):
+                self.send_json({"error": "Intervallo non valido"}, status=400)
+            return
+
+        if parsed.path == "/_calendar/search":
+            if role != "admin":
+                self.send_error(403)
+                return
+            params = urllib.parse.parse_qs(parsed.query)
+            query = params.get("q", [""])[0][:100]
+            try:
+                today = datetime.date.fromisoformat(params.get("today", [""])[0])
+            except ValueError:
+                today = datetime.date.today()
+            self.send_json(CALENDAR.search(query, today))
             return
 
         if parsed.path == "/_note":
@@ -985,6 +1033,32 @@ class CloudHandler(SimpleHTTPRequestHandler):
             # Cookie di sessione (senza Max-Age): sparisce alla chiusura del browser
             self.send_json({"status": "ok"},
                            extra_headers={"Set-Cookie": f"vault_session={token}; Path=/; HttpOnly; SameSite=Strict"})
+            return
+
+        if parsed.path in {"/_calendar/types", "/_calendar/event", "/_calendar/event/delete"}:
+            if role != "admin":
+                self.send_error(403)
+                return
+            try:
+                body = self.read_json_body()
+                if parsed.path == "/_calendar/types":
+                    types = CALENDAR.save_types(body.get("types"))
+                    self.audit("calendar_types", session, ", ".join(t["name"] for t in types))
+                    self.send_json({"status": "ok", "types": types})
+                elif parsed.path == "/_calendar/event":
+                    action, title = CALENDAR.save_event(body)
+                    self.audit(action, session, title)
+                    self.send_json({"status": "ok"})
+                else:
+                    title = CALENDAR.delete_event(str(body.get("uid", "")))
+                    self.audit("calendar_event_delete", session, title)
+                    self.send_json({"status": "ok"})
+            except CalendarError as e:
+                self.send_json({"error": str(e)}, status=400)
+            except (ValueError, AttributeError):
+                self.send_json({"error": "Richiesta non valida"}, status=400)
+            except OSError:
+                self.send_json({"error": "Impossibile salvare il calendario."}, status=500)
             return
 
         if parsed.path == "/_note/save":

@@ -88,17 +88,7 @@ async function loadRootSidebar() {
         list.appendChild(createNavItem(sharedFolder.name, iconImg('sharedFiles.png', 'w-5 h-5'), '/' + sharedFolder.name, true));
     }
 
-    list.appendChild(createActivityNavItem());
-
-    // Cassaforte: raggiungibile solo da qui. Niente trascinamento: i file non si spostano dentro/fuori
-    const vaultBtn = createNavItem('Cassaforte', iconImg('cassaforte.png', 'w-5 h-5'), VAULT_ROOT);
-    vaultBtn.ondragover = vaultBtn.ondragleave = vaultBtn.ondrop = null;
-    list.appendChild(vaultBtn);
-
-    // Note: anche loro solo da qui, senza trascinamento dentro/fuori
-    const notesBtn = createNavItem('Note', iconImg('documentFile.png', 'w-5 h-5'), NOTES_ROOT);
-    notesBtn.ondragover = notesBtn.ondragleave = notesBtn.ondrop = null;
-    list.appendChild(notesBtn);
+    // Cassaforte, registro attività e note si aprono dal pulsante "App" in basso a destra (apps.js)
 
     if (favorites.length > 0) {
         const favDivider = document.createElement('div');
