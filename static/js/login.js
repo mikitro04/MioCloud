@@ -19,8 +19,8 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
         });
 
         if (res.ok) {
-            // Se si era aperta la pagina del calendario, si torna lì
-            window.location.href = window.location.pathname === '/_calendar' ? '/_calendar' : '/';
+            // Se si era aperta la pagina del calendario o delle note, si torna lì
+            window.location.href = ['/_calendar', '/_notes'].includes(window.location.pathname) ? window.location.pathname : '/';
         } else {
             const data = await res.json().catch(() => ({}));
             errBox.innerText = data.error || 'Credenziali non valide.';

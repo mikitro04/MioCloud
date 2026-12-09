@@ -13,13 +13,11 @@ async function openMoveModal() {
 
     // Nella cassaforte le destinazioni restano dentro la cassaforte
     const inVault = isVaultPath(currentPath);
-    const inNotes = isNotesPath(currentPath);
-    const home = inVault ? VAULT_ROOT : (inNotes ? NOTES_ROOT : '/');
+    const home = inVault ? VAULT_ROOT : '/';
     if (currentPath !== home) {
-        const homeLabel = inVault ? 'Cassaforte' : (inNotes ? 'Note' : (userRole === 'guest' ? 'File Condivisi (Home)' : 'Root (Home)'));
+        const homeLabel = inVault ? 'Cassaforte' : (userRole === 'guest' ? 'File Condivisi (Home)' : 'Root (Home)');
         const homeIcon = inVault
             ? iconImg('cassaforte.png', 'w-5 h-5')
-            : inNotes ? iconImg('notes.png', 'w-5 h-5')
             : (userRole === 'guest' ? iconImg('sharedFiles.png', 'w-5 h-5') : iconImg('homePage.png', 'w-5 h-5'));
         destinations.push({ label: homeLabel, icon: homeIcon, path: home });
         const parent = currentPath.substring(0, currentPath.lastIndexOf('/')) || '/';
@@ -39,7 +37,7 @@ async function openMoveModal() {
         }
     });
 
-    if (currentPath !== "/" && userRole === "admin" && !inVault && !inNotes) {
+    if (currentPath !== "/" && userRole === "admin" && !inVault) {
         const res = await apiFetch(`/_list?path=${encodeURIComponent("/")}`);
         if (res.ok) {
             const rootItems = await res.json();
@@ -85,11 +83,6 @@ async function moveItems(sources, destination) {
     if (sources.some(s => isVaultPath(s) !== isVaultPath(destination))) {
         internalDragPaths = [];
         alert("Non è possibile spostare file dentro o fuori dalla cassaforte.\nPer aggiungere file alla cassaforte, aprila e caricali da lì.");
-        return;
-    }
-    if (sources.some(s => isNotesPath(s) !== isNotesPath(destination))) {
-        internalDragPaths = [];
-        alert("Non è possibile spostare file dentro o fuori dalle note.\nPer aggiungere una nota, aprila dal menù laterale e creala o caricala da lì.");
         return;
     }
     const res = await apiFetch('/_move', {

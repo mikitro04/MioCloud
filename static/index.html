@@ -48,13 +48,26 @@
     <!-- Header -->
     <header class="bg-[#160c24]/95 backdrop-blur-md border-b border-purple-900/50 px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2.5 sticky top-0 z-20">
         <div class="flex items-center space-x-2.5 overflow-hidden max-w-full">
-            <button id="hamburgerBtn" onclick="toggleSidebar(true)" title="Menu cartelle" class="p-2 rounded-lg text-purple-200 hover:text-white hover:bg-purple-900/50 border border-transparent hover:border-purple-800/60 transition shrink-0">
+            <!-- Intestazione della cassaforte (solo quando è aperta): stesso stile della pagina del calendario -->
+            <div class="vault-only items-center space-x-2.5 shrink-0">
+                <button onclick="closeVault()" title="Chiudi la cassaforte e torna al cloud" class="p-2 rounded-lg text-purple-200 hover:text-white hover:bg-purple-900/50 border border-transparent hover:border-purple-800/60 transition shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg>
+                </button>
+                <img src="/_static/img/cassaforte.png" alt="" class="w-8 h-8 object-contain shrink-0">
+                <h1 class="text-base sm:text-lg font-bold tracking-tight text-purple-100">Cassaforte</h1>
+                <span title="La cassaforte è aperta: si richiude uscendo, con il pulsante Chiudi, al logout o chiudendo la scheda"
+                      class="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium text-amber-200 bg-amber-500/10 border border-amber-500/40 rounded-full px-2 py-0.5">
+                    <img src="/_static/img/lucchettoAperto.png" alt="" class="w-3.5 h-3.5 object-contain">Aperta · cifrata
+                </span>
+            </div>
+
+            <button id="hamburgerBtn" onclick="toggleSidebar(true)" title="Menu cartelle" class="explorer-only p-2 rounded-lg text-purple-200 hover:text-white hover:bg-purple-900/50 border border-transparent hover:border-purple-800/60 transition shrink-0">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"></path>
                 </svg>
             </button>
 
-            <div class="flex items-center space-x-2 shrink-0">
+            <div class="explorer-only flex items-center space-x-2 shrink-0">
                 <!-- Logo e titolo riportano alla root -->
                 <button onclick="loadDir('/')" title="Torna alla root" class="flex items-center space-x-2 rounded-lg hover:opacity-80 transition">
                     <img src="/_static/img/MyPersonalLogo.png" alt="My Personal Logo" class="w-7 h-7 object-contain rounded">
@@ -82,10 +95,6 @@
 
             <!-- Barra azioni standard -->
             <div id="defaultActions" class="flex items-center space-x-2 shrink-0">
-                <button id="newNoteBtn" onclick="createNote()" title="Nuova nota" class="hidden bg-violet-600 hover:bg-violet-500 text-white text-sm px-3 py-1.5 rounded-lg font-medium transition items-center space-x-1.5 shadow-sm shadow-violet-950">
-                    <span class="inline-flex items-center shrink-0"><img src="/_static/img/notes.png" alt="" class="w-4 h-4 object-contain"><span class="text-[11px] font-bold leading-none ml-0.5">+</span></span>
-                    <span class="hidden md:inline">Nuova nota</span>
-                </button>
                 <button onclick="createFolder()" title="Nuova Cartella" class="bg-purple-950/80 hover:bg-purple-900/70 border border-purple-800/60 text-purple-100 text-sm px-3 py-1.5 rounded-lg font-medium transition flex items-center space-x-1.5">
                     <span class="inline-flex items-center shrink-0"><img src="/_static/img/emptyFolder.png" alt="" class="w-4 h-4 object-contain"><span class="text-[11px] font-bold leading-none ml-0.5">+</span></span>
                     <span class="hidden md:inline">Nuova Cartella</span>
@@ -101,7 +110,7 @@
                     <img src="/_static/img/lucchetto.png" alt="" class="w-4 h-4 object-contain shrink-0 hidden group-hover:block !ml-0">
                     <span class="hidden md:inline">Chiudi cassaforte</span>
                 </button>
-                <a href="/_logout" title="Esci" class="bg-purple-950/60 hover:bg-rose-950/60 border border-purple-800/50 hover:border-rose-500/50 text-purple-300 hover:text-rose-200 text-sm px-2.5 py-1.5 rounded-lg font-medium transition flex items-center justify-center">
+                <a href="/_logout" title="Esci" class="explorer-only bg-purple-950/60 hover:bg-rose-950/60 border border-purple-800/50 hover:border-rose-500/50 text-purple-300 hover:text-rose-200 text-sm px-2.5 py-1.5 rounded-lg font-medium transition flex items-center justify-center">
                     <img src="/_static/img/logout.png" alt="Esci" class="w-5 h-5 object-contain">
                 </a>
             </div>
@@ -273,30 +282,6 @@
         </div>
     </div>
 
-    <!-- Editor delle note (.txt / .md) con anteprima del Markdown -->
-    <div id="noteModal" class="fixed inset-0 bg-black/90 hidden items-center justify-center z-50 p-2 sm:p-4">
-        <div class="bg-[#160c24] border border-purple-800/70 rounded-xl w-full max-w-5xl h-[92vh] flex flex-col overflow-hidden shadow-2xl shadow-purple-950/50">
-            <div class="flex flex-wrap justify-between items-center gap-2 px-4 sm:px-5 py-3 border-b border-purple-900/60">
-                <div class="flex items-center space-x-2 min-w-0">
-                    <img src="/_static/img/notes.png" alt="" class="w-5 h-5 object-contain shrink-0">
-                    <span id="noteTitle" class="font-medium truncate text-purple-100 text-sm sm:text-base"></span>
-                    <span id="noteStatus" class="text-xs text-amber-300/80 whitespace-nowrap"></span>
-                </div>
-                <div class="flex items-center space-x-2 shrink-0">
-                    <div id="noteModeSwitch" class="hidden items-center bg-[#0a0510] border border-purple-800/60 rounded-lg p-0.5 space-x-0.5">
-                        <button id="noteEditTab" onclick="setNoteMode('edit')">Modifica</button>
-                        <button id="notePreviewTab" onclick="setNoteMode('preview')">Anteprima</button>
-                    </div>
-                    <button id="noteSaveBtn" onclick="saveNote()" title="Salva (Ctrl+S)" class="text-xs bg-violet-600 hover:bg-violet-500 disabled:opacity-60 text-white px-3 py-1.5 rounded font-medium transition">Salva</button>
-                    <button onclick="closeNoteEditor()" class="text-purple-400 hover:text-white text-2xl leading-none">&times;</button>
-                </div>
-            </div>
-            <textarea id="noteText" spellcheck="false" placeholder="Scrivi qui la tua nota..."
-                      class="flex-1 w-full resize-none bg-[#08040d] text-purple-50 font-mono text-sm leading-relaxed p-4 focus:outline-none select-text placeholder-purple-400/40"></textarea>
-            <div id="notePreview" class="hidden flex-1 overflow-auto bg-[#08040d] p-4 sm:p-6 select-text"><article class="md-body max-w-3xl mx-auto"></article></div>
-        </div>
-    </div>
-
     <!-- Pulsante "App" in basso a destra (solo admin): nuvoletta con cassaforte, registro, note e link al progetto -->
     <div id="appsLauncher" class="hidden fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-30">
         <div id="appsMenu" role="menu" aria-label="Applicazioni" class="apps-menu absolute bottom-full right-0 mb-3 w-64 bg-[#1a0e2b]/95 backdrop-blur-md border border-purple-700/60 rounded-2xl p-3 shadow-2xl shadow-black/70">
@@ -318,7 +303,7 @@
     <script src="/_static/js/favorites.js"></script>
     <script src="/_static/js/activity.js"></script>
     <script src="/_static/js/vault.js"></script>
-    <script src="/_static/js/notes.js"></script>
+    <script src="/_static/js/markdown.js"></script>
     <script src="/_static/js/calendar.js"></script>
     <script src="/_static/js/apps.js"></script>
     <script src="/_static/js/password-toggle.js"></script>

@@ -6,7 +6,7 @@ dispositivo tramite browser, oppure installandolo come app sul telefono.
 - **Gestione file**: caricamento (anche trascinando), cartelle, rinomina, spostamento, eliminazione, ricerca, anteprima di immagini, video e documenti.
 - **Accesso ospite temporaneo**: generi credenziali valide 1 ora che vedono **solo** la cartella `File Condivisi`.
 - **Cassaforte cifrata** (solo admin): file e nomi cifrati su disco (AES-256), con una password separata.
-- **Note** (solo admin): cartella nascosta raggiungibile dal menù laterale, con file `.txt` e `.md` modificabili direttamente dal sito; i `.md` si vedono anche formattati (titoli, liste, tabelle, link…).
+- **Note** (solo admin): pagina dedicata con l'elenco delle note (anche in cartelle) e l'editor dei file `.txt` e `.md`, con anteprima formattata, vista affiancata e ricerca anche nel testo.
 - **Calendario** (solo admin): pagina dedicata con vista del mese e agenda dei prossimi impegni. Legge gli eventi esportati da Google Calendar (file `.ics` nella cartella nascosta `.calendar/`; per aggiornarli basta sostituirli con una nuova esportazione), permette di creare eventi dal sito e di organizzarli per tipo con colori personalizzati.
 - **Preferiti** e **registro attività** (accessi, credenziali, operazioni sui file) visibili solo all'admin.
 - **Accesso da internet** tramite tunnel Cloudflare, senza aprire porte sul router.
@@ -20,6 +20,7 @@ dispositivo tramite browser, oppure installandolo come app sul telefono.
 |---|---|---|
 | **Python 3.10+** | esegue il server | di solito è già presente: `python3 --version` |
 | **cryptography** (libreria Python) | cifratura della cassaforte | `sudo apt install python3-cryptography` oppure `pip install -r requirements.txt` |
+| **Pillow** (libreria Python, facoltativa) | miniature leggere delle foto nella griglia | `sudo apt install python3-pil` oppure `pip install -r requirements.txt` |
 | **cloudflared** | rende il cloud raggiungibile da internet | vedi sotto |
 
 Installazione di `cloudflared` (pacchetto ufficiale Cloudflare):

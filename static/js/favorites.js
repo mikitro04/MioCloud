@@ -33,7 +33,7 @@ function updateFavoriteButton() {
     const btn = document.getElementById('favoriteBtn');
     const cards = selectedFavoriteCandidates();
     // Nella cassaforte niente preferiti: i nomi finirebbero in chiaro nel file dei preferiti
-    if (userRole !== 'admin' || cards.length === 0 || isVaultPath(currentPath) || isNotesPath(currentPath)) {
+    if (userRole !== 'admin' || cards.length === 0 || isVaultPath(currentPath)) {
         btn.classList.add('hidden');
         btn.classList.remove('flex');
         return;
@@ -77,7 +77,7 @@ function createFavoriteFileItem(fav) {
     const type = previewTypeFor(fav.name);
     let iconHtml;
     if (type === 'image') {
-        iconHtml = `<img src="${encodeWebPath(fav.path)}" alt="" loading="lazy" class="w-5 h-5 object-cover rounded shrink-0 pointer-events-none">`;
+        iconHtml = `<img src="${thumbUrl(fav.path, encodeWebPath(fav.path))}" data-full="${encodeWebPath(fav.path)}" onerror="thumbFallback(this)" alt="" loading="lazy" class="w-5 h-5 object-cover rounded shrink-0 pointer-events-none">`;
     } else if (type === 'video') {
         iconHtml = `<span class="w-5 h-5 flex items-center justify-center text-base shrink-0">🎬</span>`;
     } else if (type === 'doc') {

@@ -9,6 +9,7 @@ import hashlib
 import socket
 import secrets
 import threading
+import unicodedata
 import urllib.parse
 from http.cookies import SimpleCookie
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
@@ -18,7 +19,14 @@ from cryptography.exceptions import InvalidTag
 from vault import Vault, VaultError, MIN_PASSWORD_LEN
 from calendar_store import CalendarStore, CalendarError
 
-socket.setdefaulttimeout(20)
+try:
+    from PIL import Image, ImageOps  # facoltativo: senza, la griglia usa le foto originali
+except ImportError:
+    Image = None
+
+# Tempo massimo di attesa su una connessione. Il server ascolta solo su 127.0.0.1 (ci si collega solo il tunnel),
+# quindi può essere largo: con 20 secondi le immagini grandi su connessioni lente venivano troncate.
+socket.setdefaulttimeout(60)
 
 BASE_DIR = os.getcwd()
 SHARED_FOLDER_NAME = "File Condivisi"
@@ -256,6 +264,47 @@ CALENDAR_DIR = os.path.realpath(os.path.join(BASE_DIR, ".calendar"))
 CALENDAR = CalendarStore(CALENDAR_DIR)
 
 
+# --- MINIATURE DELLE FOTO ---
+# La griglia mostra le foto a ~200 px: invece dell'originale (spesso diversi MB) si invia una miniatura,
+# creata una volta e salvata nella cartella nascosta ".thumbs" (mai per i file della cassaforte).
+THUMBS_DIR = os.path.realpath(os.path.join(BASE_DIR, ".thumbs"))
+THUMB_SIZE = 400
+THUMB_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff"}
+THUMB_SLOTS = threading.Semaphore(2)  # al massimo 2 miniature create insieme, per non bloccare il PC
+
+
+def get_thumbnail(target):
+    """Percorso della miniatura di 'target' (creandola se serve), oppure None se non si può fare."""
+    if Image is None or os.path.splitext(target)[1].lower() not in THUMB_EXTS:
+        return None
+    try:
+        st = os.stat(target)
+    except OSError:
+        return None
+    key = hashlib.sha256(f"{target}|{st.st_mtime_ns}|{st.st_size}".encode("utf-8")).hexdigest()[:32]
+    thumb = os.path.join(THUMBS_DIR, key + ".webp")
+    if os.path.exists(thumb):
+        return thumb
+    with THUMB_SLOTS:
+        if os.path.exists(thumb):
+            return thumb
+        try:
+            os.makedirs(THUMBS_DIR, exist_ok=True)
+            with Image.open(target) as im:
+                im.draft("RGB", (THUMB_SIZE, THUMB_SIZE))  # JPEG: decodifica già ridotta, molto più veloce
+                im = ImageOps.exif_transpose(im)             # foto del telefono: orientamento giusto
+                im.thumbnail((THUMB_SIZE, THUMB_SIZE))
+                if im.mode not in ("RGB", "RGBA"):
+                    im = im.convert("RGBA" if "A" in im.getbands() else "RGB")
+                tmp = thumb + f".{secrets.token_hex(4)}.tmp"
+                im.save(tmp, "WEBP", quality=75, method=4)
+            os.replace(tmp, thumb)
+            return thumb
+        except Exception as e:  # file non valido, troppo grande, formato particolare...
+            print(f"[MINIATURE] Impossibile creare la miniatura di {os.path.basename(target)}: {e}")
+            return None
+
+
 def is_notes_path(rel_path):
     parts = [p for p in str(rel_path).split("/") if p]
     return bool(parts) and parts[0] == NOTES_WEB_ROOT
@@ -263,6 +312,56 @@ def is_notes_path(rel_path):
 
 def is_note_name(name):
     return os.path.splitext(name)[1].lower() in NOTE_EXTS
+
+
+def _fold(text):
+    """Minuscolo e senza accenti, per cercare "perche" e trovare "perché"."""
+    decomposed = unicodedata.normalize("NFKD", text.casefold())
+    return "".join(c for c in decomposed if not unicodedata.combining(c))
+
+
+def list_notes(query=""):
+    """{'folders': [...], 'notes': [...]} di tutta la cartella delle note, per la pagina delle note.
+    Con 'query' restituisce solo le note che la contengono nel nome o nel testo, con il pezzo di testo trovato."""
+    q = _fold(query.strip())
+    folders, notes = [], []
+    for root, dirs, files in os.walk(NOTES_DIR):
+        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+        for d in dirs:
+            folders.append(web_path_for(os.path.join(root, d), NOTES_DIR))
+        for name in files:
+            if name.startswith(".") or not is_note_name(name):
+                continue
+            full = os.path.join(root, name)
+            try:
+                st = os.stat(full)
+                with open(full, "rb") as f:
+                    text = f.read(NOTE_MAX_BYTES if q else 600).decode("utf-8", errors="ignore")
+            except OSError:
+                continue
+            head = text[:600]
+            match = None
+            if q:
+                in_name = q in _fold(name)
+                pos = _fold(text).find(q)
+                if not in_name and pos < 0:
+                    continue
+                if pos >= 0:
+                    # Pezzo di testo intorno alla parola trovata (gli accenti non cambiano le posizioni)
+                    start = max(0, pos - 60)
+                    head = ("…" if start else "") + text[start:pos + len(q) + 160]
+                    match = True
+            notes.append({
+                "path": web_path_for(full, NOTES_DIR),
+                "name": name,
+                "folder": web_path_for(root, NOTES_DIR),
+                "modified": int(st.st_mtime),
+                "size": st.st_size,
+                "snippet": " ".join(head.split())[:220],
+                "content_match": bool(match),
+            })
+    notes.sort(key=lambda n: n["modified"], reverse=True)
+    return {"folders": folders, "notes": notes}
 
 
 def web_path_for(full_path, root_dir):
@@ -563,6 +662,21 @@ class CloudHandler(SimpleHTTPRequestHandler):
             self.send_error(404)
             return
         try:
+            st = os.stat(target)
+        except OSError:
+            self.send_error(500)
+            return
+        # Versione del file: se il browser ha già questa versione, basta rispondere "non cambiato" (304)
+        etag = f'"{st.st_mtime_ns:x}-{st.st_size:x}"'
+        # Immagini: riusate per un'ora senza nemmeno chiedere; il resto (HTML, JS, CSS) ricontrollato ogni volta
+        cache = "public, max-age=3600" if rel_path.startswith("img/") else "no-cache"
+        if self.headers.get("If-None-Match") == etag:
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", cache)
+            self.end_headers()
+            return
+        try:
             with open(target, "rb") as f:
                 body = f.read()
         except OSError:
@@ -577,8 +691,8 @@ class CloudHandler(SimpleHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        # 'no-cache': il browser ricontrolla sempre, così le modifiche si vedono subito
-        self.send_header("Cache-Control", "no-cache")
+        self.send_header("ETag", etag)
+        self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(body)
@@ -666,7 +780,7 @@ class CloudHandler(SimpleHTTPRequestHandler):
         session = self.get_session()
 
         if not session:
-            if parsed.path in {"/", "/index.html", "/login", "/_calendar"}:
+            if parsed.path in {"/", "/index.html", "/login", "/_calendar", "/_notes"}:
                 self.send_page("login.html")
             else:
                 self.send_json({"error": "Non autenticato"}, status=401)
@@ -783,6 +897,24 @@ class CloudHandler(SimpleHTTPRequestHandler):
             self.send_json(results)
             return
 
+        if parsed.path == "/_notes":
+            if role != "admin":
+                self.send_response(302)
+                self.send_header("Location", "/")
+                self.end_headers()
+                return
+            self.send_page("notes.html")
+            return
+
+        if parsed.path == "/_notes/list":
+            # Tutte le note (anche nelle sottocartelle) con data di modifica e inizio del testo
+            if role != "admin":
+                self.send_error(403)
+                return
+            query = urllib.parse.parse_qs(parsed.query).get("q", [""])[0][:100]
+            self.send_json(list_notes(query))
+            return
+
         if parsed.path == "/_calendar":
             if role != "admin":
                 self.send_response(302)
@@ -803,6 +935,36 @@ class CloudHandler(SimpleHTTPRequestHandler):
                 self.send_json(CALENDAR.list_events(start, end))
             except (ValueError, CalendarError):
                 self.send_json({"error": "Intervallo non valido"}, status=400)
+            return
+
+        if parsed.path == "/_thumb":
+            params = urllib.parse.parse_qs(parsed.query)
+            target, _ = self.resolve_user_path(params.get("path", [""])[0], role)
+            thumb = get_thumbnail(target) if target and os.path.isfile(target) else None
+            if not thumb:
+                self.send_error(404)
+                return
+            etag = '"' + os.path.splitext(os.path.basename(thumb))[0] + '"'
+            if self.headers.get("If-None-Match") == etag:
+                self.send_response(304)
+                self.send_header("ETag", etag)
+                self.send_header("Cache-Control", "private, no-cache")
+                self.end_headers()
+                return
+            try:
+                with open(thumb, "rb") as f:
+                    body = f.read()
+            except OSError:
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "image/webp")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", "private, no-cache")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(body)
             return
 
         if parsed.path == "/_calendar/search":

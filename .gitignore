@@ -7,6 +7,7 @@
 .vault/
 .notes/
 .calendar/
+.thumbs/
 
 # Dati degli utenti e file temporanei
 File Condivisi/
@@ -15,3 +16,6 @@ tmp/
 # Python
 __pycache__/
 *.pyc
+
+# Icone a piena risoluzione (copie di lavoro, già presenti nella cronologia git)
+.img-originali/

@@ -15,7 +15,7 @@ body::before {
     position: fixed;
     inset: 0;
     z-index: -1;
-    background: url("/_static/img/background.png") center / contain no-repeat;
+    background: url("/_static/img/background.jpg") center / contain no-repeat;
     opacity: 0.18;
     mix-blend-mode: screen;
     pointer-events: none;
@@ -147,3 +147,29 @@ body::before {
 }
 .cal-pop.open { opacity: 1; visibility: visible; transform: none; }
 .cal-mark { background: rgba(139, 92, 246, 0.45); color: #fff; border-radius: 0.2em; padding: 0 0.1em; }
+
+/* Cassaforte aperta: la pagina diventa un'"app" a sé, con intestazione dedicata (classe sul body: app-vault) */
+.vault-only { display: none; }
+.app-vault .vault-only { display: flex; }
+.app-vault .explorer-only, .app-vault #appsLauncher { display: none !important; }
+.app-vault header {
+    background: linear-gradient(90deg, rgba(69, 38, 10, 0.55), rgba(22, 12, 36, 0.95) 45%);
+    border-bottom-color: rgba(245, 158, 11, 0.35);
+}
+.app-vault #breadcrumbs { border-left-color: rgba(245, 158, 11, 0.3); }
+
+/* Pagina delle note */
+.menu-item {
+    width: 100%; display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0.7rem;
+    border-radius: 0.5rem; color: #f3e8ff; text-align: left; transition: background 0.12s;
+}
+.menu-item:hover { background: rgba(88, 28, 135, 0.5); }
+.note-snippet {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    overflow-wrap: anywhere;
+}
+/* Telefono: o l'elenco o la nota aperta, non entrambi */
+@media (max-width: 1023px) {
+    body.note-open #listPane { display: none; }
+    body:not(.note-open) #editorPane { display: none; }
+}

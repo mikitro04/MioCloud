@@ -66,3 +66,16 @@ async function apiFetch(url, options = {}, { handleLocked = true } = {}) {
 function encodeWebPath(rawPath) {
     return rawPath.split('/').map(segment => encodeURIComponent(segment)).join('/');
 }
+
+// Miniatura di una foto (molto più leggera dell'originale). Nella cassaforte e per GIF/SVG si usa l'originale
+function thumbUrl(rawPath, fullUrl) {
+    const ext = rawPath.split('.').pop().toLowerCase();
+    if (isVaultPath(rawPath) || ext === 'gif' || ext === 'svg') return fullUrl;
+    return '/_thumb?path=' + encodeURIComponent(rawPath);
+}
+
+// Se la miniatura non si può creare, si mostra la foto originale
+function thumbFallback(img) {
+    img.onerror = null;
+    if (img.dataset.full && img.src !== img.dataset.full) img.src = img.dataset.full;
+}

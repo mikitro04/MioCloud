@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="it" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Note · My Personal Cloud</title>
+    <link rel="icon" type="image/png" href="/_static/img/notes.png">
+    <link rel="manifest" href="/_static/manifest.webmanifest">
+    <meta name="theme-color" content="#160c24">
+    <link rel="apple-touch-icon" href="/_static/img/apple-touch-icon.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/_static/css/style.css">
+</head>
+<body class="bg-[#0d0714] text-purple-50 min-h-screen font-sans relative overflow-x-hidden lg:overflow-hidden">
+
+    <!-- Header -->
+    <header class="bg-[#160c24]/95 backdrop-blur-md border-b border-purple-900/50 px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2.5 sticky top-0 z-20">
+        <div class="flex items-center space-x-2.5 min-w-0">
+            <a href="/" title="Torna al cloud" class="p-2 rounded-lg text-purple-200 hover:text-white hover:bg-purple-900/50 border border-transparent hover:border-purple-800/60 transition shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg>
+            </a>
+            <img src="/_static/img/notes.png" alt="" class="w-8 h-8 object-contain shrink-0">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-purple-100">Note</h1>
+        </div>
+
+        <div class="flex items-center space-x-2 shrink-0 ml-auto">
+            <div class="relative">
+                <span class="absolute inset-y-0 left-2.5 flex items-center text-purple-400/60 text-sm pointer-events-none">🔍</span>
+                <input id="searchInput" type="search" autocomplete="off" placeholder="Cerca nelle note..." oninput="onSearchInput()"
+                       class="bg-[#0a0510] border border-purple-800/60 focus:border-violet-500 focus:outline-none text-sm rounded-lg pl-8 pr-2 py-1.5 w-36 sm:w-56 sm:focus:w-64 text-purple-100 placeholder-purple-400/40 transition-all">
+            </div>
+            <button onclick="createFolder()" title="Nuova cartella" class="bg-purple-950/80 hover:bg-purple-900/70 border border-purple-800/60 text-purple-100 text-sm px-3 py-1.5 rounded-lg font-medium transition flex items-center space-x-1.5">
+                <span class="inline-flex items-center shrink-0"><img src="/_static/img/emptyFolder.png" alt="" class="w-4 h-4 object-contain"><span class="text-[11px] font-bold leading-none ml-0.5">+</span></span>
+                <span class="hidden md:inline">Nuova cartella</span>
+            </button>
+            <button onclick="createNote()" title="Nuova nota" class="bg-violet-600 hover:bg-violet-500 text-white text-sm px-3 py-1.5 rounded-lg font-medium transition shadow-sm shadow-violet-950 flex items-center space-x-1">
+                <span class="text-lg leading-none">+</span><span class="hidden md:inline">Nuova nota</span>
+            </button>
+        </div>
+    </header>
+
+    <div class="flex flex-col lg:flex-row lg:h-[calc(100vh-61px)]">
+        <!-- Elenco delle note -->
+        <aside id="listPane" class="lg:w-80 xl:w-96 shrink-0 bg-[#130a1f]/90 lg:border-r border-purple-900/60 flex flex-col lg:h-full">
+            <div class="px-4 py-3 border-b border-purple-900/50 flex items-center justify-between">
+                <span id="listTitle" class="text-[11px] font-semibold uppercase tracking-wider text-purple-400/60">Le tue note</span>
+                <span id="listCount" class="text-[11px] text-purple-400/50"></span>
+            </div>
+            <div id="noteList" class="flex-1 lg:overflow-y-auto p-2 space-y-3 cal-scroll"></div>
+        </aside>
+
+        <!-- Nota aperta -->
+        <main id="editorPane" class="flex-1 min-w-0 flex flex-col lg:h-full min-h-[calc(100vh-61px)] lg:min-h-0">
+            <!-- Nessuna nota aperta -->
+            <div id="emptyState" class="flex-1 flex flex-col items-center justify-center text-center p-8">
+                <img src="/_static/img/notes.png" alt="" class="w-20 h-20 object-contain opacity-80 mb-4">
+                <p class="text-purple-100 font-medium">Seleziona una nota a sinistra</p>
+                <p class="text-sm text-purple-300/60 mt-1">oppure creane una nuova</p>
+                <button onclick="createNote()" class="mt-5 bg-violet-600 hover:bg-violet-500 text-white text-sm px-4 py-2 rounded-lg font-medium transition">+ Nuova nota</button>
+            </div>
+
+            <div id="editorWrap" class="hidden flex-1 flex-col min-h-0">
+                <!-- Barra della nota -->
+                <div class="flex flex-wrap items-center gap-2 px-3 sm:px-5 py-2.5 border-b border-purple-900/50 bg-[#120a1c]/80">
+                    <button onclick="backToList()" title="Torna all'elenco" class="lg:hidden p-1.5 -ml-1 rounded-lg text-purple-200 hover:bg-purple-900/50">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg>
+                    </button>
+                    <div class="min-w-0 flex-1">
+                        <button id="noteTitle" onclick="renameNote()" title="Rinomina" class="block max-w-full truncate text-left text-base sm:text-lg font-bold text-purple-50 hover:text-white"></button>
+                        <div class="flex items-center gap-2 text-[11px] text-purple-400/70">
+                            <span id="noteFolder" class="truncate"></span>
+                            <span id="noteStatus" class="whitespace-nowrap"></span>
+                        </div>
+                    </div>
+                    <div id="modeSwitch" class="hidden items-center bg-[#0a0510] border border-purple-800/60 rounded-lg p-0.5 space-x-0.5">
+                        <button data-mode="edit" onclick="setMode('edit')">Modifica</button>
+                        <button data-mode="split" onclick="setMode('split')" class="hidden xl:inline-block">Affiancate</button>
+                        <button data-mode="preview" onclick="setMode('preview')">Anteprima</button>
+                    </div>
+                    <button id="saveBtn" onclick="saveNote()" title="Salva (Ctrl+S)" class="bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white text-sm px-3 py-1.5 rounded-lg font-medium transition">Salva</button>
+                    <div class="relative">
+                        <button id="moreBtn" onclick="toggleMoreMenu()" title="Altre azioni" class="w-9 h-9 rounded-lg text-purple-200 hover:text-white hover:bg-purple-900/50 border border-purple-800/60 text-lg leading-none">⋯</button>
+                        <div id="moreMenu" class="cal-pop absolute right-0 top-full mt-1.5 w-52 bg-[#1a0e2b]/95 backdrop-blur-md border border-purple-700/60 rounded-xl p-1.5 shadow-2xl shadow-black/70 z-30 text-sm">
+                            <button onclick="renameNote()" class="menu-item"><img src="/_static/img/rename.png" alt="" class="w-4 h-4 object-contain">Rinomina</button>
+                            <button onclick="openMoveModal()" class="menu-item"><img src="/_static/img/Box.png" alt="" class="w-4 h-4 object-contain">Sposta in cartella</button>
+                            <a id="downloadLink" href="#" download class="menu-item"><img src="/_static/img/upload.png" alt="" class="w-4 h-4 object-contain rotate-180">Scarica</a>
+                            <div class="my-1 border-t border-purple-900/60"></div>
+                            <button onclick="deleteNote()" class="menu-item text-rose-300 hover:!bg-rose-950/50"><img src="/_static/img/Cestino%20viola%20neon%20lucido.png" alt="" class="w-4 h-4 object-contain">Elimina</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Testo -->
+                <div class="flex-1 flex min-h-0">
+                    <textarea id="noteText" spellcheck="false" placeholder="Scrivi qui la tua nota..."
+                              class="flex-1 min-w-0 w-full resize-none bg-[#08040d] text-purple-50 font-mono text-sm leading-relaxed p-4 sm:p-6 focus:outline-none select-text placeholder-purple-400/40 cal-scroll"></textarea>
+                    <div id="notePreview" class="hidden flex-1 min-w-0 overflow-y-auto bg-[#0b0612] p-4 sm:p-8 select-text cal-scroll"><article class="md-body max-w-3xl mx-auto"></article></div>
+                </div>
+                <div class="px-4 sm:px-6 py-1.5 border-t border-purple-900/50 text-[11px] text-purple-400/60 flex justify-between">
+                    <span id="noteCounts"></span>
+                    <span class="hidden sm:inline">Ctrl+S per salvare</span>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Sposta in cartella -->
+    <div id="moveModal" class="fixed inset-0 bg-black/80 backdrop-blur-xs hidden items-center justify-center z-50 p-4" onclick="if (event.target === this) closeMoveModal()">
+        <div class="bg-[#160c24] border border-purple-700/70 rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-purple-900/60">
+                <h3 class="font-bold text-purple-50">Sposta in...</h3>
+                <button onclick="closeMoveModal()" class="text-purple-400 hover:text-white text-2xl leading-none">&times;</button>
+            </div>
+            <div id="moveList" class="p-2 max-h-80 overflow-y-auto space-y-0.5"></div>
+        </div>
+    </div>
+
+    <script src="/_static/js/state.js"></script>
+    <script src="/_static/js/markdown.js"></script>
+    <script src="/_static/js/notes-page.js"></script>
+    <script src="/_static/js/pwa.js"></script>
+</body>
+</html>

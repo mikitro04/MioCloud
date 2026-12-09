@@ -36,6 +36,11 @@ let loadDirRequestId = 0;
 
 // historyMode: 'push' (nuova voce), 'replace' (sostituisce la voce attuale), 'none' (da avanti/indietro)
 async function loadDir(path = "/", historyMode = "push") {
+    // Le note hanno la loro pagina (es. vecchi link "/#/.notes/...")
+    if (isNotesPath(path)) {
+        window.location.href = '/_notes';
+        return;
+    }
     const requestId = ++loadDirRequestId;
     const previousPath = currentPath;
     currentPath = path;
@@ -76,19 +81,17 @@ async function loadDir(path = "/", historyMode = "push") {
     updateVaultUI();
 }
 
-// Pulsante "Chiudi cassaforte" e testo della ricerca quando si è dentro la cassaforte
+// Dentro la cassaforte la pagina diventa un'"app" a sé (come il calendario): intestazione dedicata,
+// pulsante per tornare al cloud, stato del lucchetto; spariscono logo, menù laterale e pulsante delle app
 function updateVaultUI() {
     const inVault = isVaultPath(currentPath);
+    document.body.classList.toggle('app-vault', inVault);
     const lockBtn = document.getElementById('vaultLockBtn');
     lockBtn.classList.toggle('hidden', !inVault);
     lockBtn.classList.toggle('flex', inVault);
-    const inNotes = isNotesPath(currentPath);
-    const newNoteBtn = document.getElementById('newNoteBtn');
-    newNoteBtn.classList.toggle('hidden', !inNotes);
-    newNoteBtn.classList.toggle('flex', inNotes);
-    document.getElementById('uploadInput').accept = inNotes ? '.txt,.md' : '';
-    document.getElementById('searchInput').placeholder = inVault ? 'Cerca nella cassaforte...'
-        : (inNotes ? 'Cerca nelle note...' : 'Cerca nelle cartelle...');
+    document.title = inVault ? 'Cassaforte · My Personal Cloud' : 'My Personal Cloud';
+    document.getElementById('searchInput').placeholder = inVault ? 'Cerca nella cassaforte...' : 'Cerca nelle cartelle...';
+    if (inVault && isSidebarOpen) toggleSidebar(false);
 }
 
 function applySearchFilter() {
@@ -127,8 +130,7 @@ function renderBreadcrumbs(path) {
     const nav = document.getElementById('breadcrumbs');
     nav.innerHTML = "";
     const inVault = isVaultPath(path);
-    const inNotes = isNotesPath(path);
-    const base = inVault ? VAULT_ROOT : (inNotes ? NOTES_ROOT : '');
+    const base = inVault ? VAULT_ROOT : '';
     const parts = path.slice(base.length).split('/').filter(Boolean);
 
     const createCrumb = (label, targetPath, isBold = false, iconHtml = '') => {
@@ -164,12 +166,11 @@ function renderBreadcrumbs(path) {
         return btn;
     };
 
-    const rootLabel = inVault ? 'Cassaforte' : (inNotes ? 'Note' : (userRole === 'guest' ? 'File Condivisi' : 'Root'));
-    const rootIcon = inVault
-        ? iconImg('cassaforte.png', 'w-4 h-4')
-        : inNotes ? iconImg('notes.png', 'w-4 h-4')
+    // Nella cassaforte il nome è già nell'intestazione: il primo passo del percorso è "Tutti i file"
+    const rootLabel = inVault ? 'Tutti i file' : (userRole === 'guest' ? 'File Condivisi' : 'Root');
+    const rootIcon = inVault ? ''
         : (userRole === 'guest' ? iconImg('sharedFiles.png', 'w-4 h-4') : iconImg('homePage.png', 'w-4 h-4'));
-    nav.appendChild(createCrumb(rootLabel, inVault ? VAULT_ROOT : (inNotes ? NOTES_ROOT : '/'), true, rootIcon));
+    nav.appendChild(createCrumb(rootLabel, inVault ? VAULT_ROOT : '/', true, rootIcon));
     let acc = base;
     parts.forEach(p => {
         acc += "/" + p;
@@ -190,7 +191,7 @@ function renderGrid(items, isSearchResult = false) {
         grid.innerHTML = `<div class="col-span-full text-center py-20 text-purple-400/50">
                             <p class="text-lg">${isSearchResult ? 'Nessun risultato trovato' : 'Cartella vuota'}</p>
                             <p class="text-sm mt-1">${isSearchResult ? 'Prova con un altro termine di ricerca'
-                                : (isNotesPath(currentPath) ? 'Crea una nota con "Nuova nota" o carica file .txt / .md' : 'Carica o trascina qui dei file')}</p>
+                                : (isVaultPath(currentPath) ? 'Carica o trascina qui dei file: verranno cifrati' : 'Carica o trascina qui dei file')}</p>
                           </div>`;
         return;
     }
@@ -249,18 +250,16 @@ function renderGrid(items, isSearchResult = false) {
         } else if (imgExts.includes(ext)) {
             openAction = () => openPreview(item.name, cleanUrl, 'image');
             thumb = `<div class="h-24 sm:h-28 w-full rounded-lg overflow-hidden bg-[#08040d] flex items-center justify-center pointer-events-none">
-                        <img src="${cleanUrl}" loading="lazy" class="object-cover h-full w-full group-hover:scale-105 transition">
+                        <img src="${thumbUrl(rawPath, cleanUrl)}" data-full="${cleanUrl}" onerror="thumbFallback(this)" loading="lazy" decoding="async" class="object-cover h-full w-full group-hover:scale-105 transition">
                      </div>`;
         } else if (vidExts.includes(ext)) {
             openAction = () => openPreview(item.name, cleanUrl, 'video');
             thumb = `<div class="h-24 sm:h-28 w-full rounded-lg bg-[#0d0714] border border-purple-900/30 flex items-center justify-center relative pointer-events-none">
                         <span class="text-4xl">🎬</span>
                      </div>`;
-        } else if (isNoteName(item.name) && (isNotesPath(rawPath) || ext === 'md')) {
-            // Nelle note: editor; altrove i .md si vedono formattati (sola lettura)
-            openAction = isNotesPath(rawPath)
-                ? () => openNoteEditor(rawPath)
-                : () => openPreview(item.name, cleanUrl, 'markdown', rawPath);
+        } else if (ext === 'md' && !isVaultPath(rawPath)) {
+            // I .md si vedono formattati (sola lettura; si modificano dalla pagina delle note)
+            openAction = () => openPreview(item.name, cleanUrl, 'markdown', rawPath);
             thumb = `<div class="h-24 sm:h-28 w-full flex items-center justify-center group-hover:scale-105 transition pointer-events-none relative">
                         ${iconImg('documentFile.png', 'w-16 h-16 sm:w-20 sm:h-20')}
                         <span class="absolute bottom-1 right-1 text-[10px] font-bold uppercase bg-violet-600/80 text-white px-1.5 py-0.5 rounded">${escapeHtml(ext)}</span>

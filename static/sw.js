@@ -2,7 +2,7 @@
 // Salva in cache SOLO l'interfaccia (/_static/: grafica e script). File, elenchi, API e cassaforte
 // non passano mai dalla cache: i dati (soprattutto quelli decifrati) non restano sul telefono.
 
-const CACHE = 'mpc-shell-v1';
+const CACHE = 'mpc-shell-v2';
 const OFFLINE_PAGE = '/_static/offline.html';
 const PRECACHE = [
     OFFLINE_PAGE,
@@ -34,7 +34,27 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // Interfaccia: prima la rete (così gli aggiornamenti si vedono subito), la cache solo come riserva
+    // Icone e immagini dell'interfaccia: subito dalla cache (niente attesa sul tunnel),
+    // intanto si controlla in sottofondo se sono cambiate, per la volta successiva
+    if (url.pathname.startsWith('/_static/img/')) {
+        event.respondWith(caches.open(CACHE).then(async cache => {
+            const cached = await cache.match(req);
+            const update = fetch(req)
+                .then(res => {
+                    if (res.ok) cache.put(req, res.clone());
+                    return res;
+                })
+                .catch(() => cached);
+            if (cached) {
+                event.waitUntil(update);
+                return cached;
+            }
+            return update;
+        }));
+        return;
+    }
+
+    // Resto dell'interfaccia (HTML, JS, CSS): prima la rete (così gli aggiornamenti si vedono subito), la cache solo come riserva
     if (url.pathname.startsWith('/_static/')) {
         event.respondWith(
             fetch(req)

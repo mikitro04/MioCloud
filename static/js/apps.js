@@ -5,7 +5,7 @@ const PROJECT_URL = 'https://github.com/mikitro04/MioCloud';
 const APPS = [
     { label: 'Cassaforte', icon: iconImg('cassaforte.png', 'w-8 h-8'), open: () => loadDir(VAULT_ROOT), active: () => isVaultPath(currentPath) },
     { label: 'Logs', icon: iconImg('log.png', 'w-8 h-8'), open: openActivityModal },
-    { label: 'Note', icon: iconImg('notes.png', 'w-8 h-8'), open: () => loadDir(NOTES_ROOT), active: () => isNotesPath(currentPath) },
+    { label: 'Note', icon: iconImg('notes.png', 'w-8 h-8'), open: () => { window.location.href = '/_notes'; } },
     { label: 'Calendario', icon: () => calendarIcon('w-9 h-9'), open: () => { window.location.href = '/_calendar'; } },
     {
         label: 'More...',
