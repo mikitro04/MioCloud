@@ -33,7 +33,7 @@ function renderMath(tex, display) {
 // $$...$$ e \[...\] (formula centrata), $...$ e \(...\) (nel testo).
 // Per $...$ vale la regola di Pandoc: niente spazio subito dopo l'apertura o prima della chiusura,
 // e nessuna cifra subito dopo la chiusura (così "costa $5 o $10" resta testo normale).
-const MD_MATH_RE = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|(?<![\\$])\$(?![\s$])((?:\\.|[^$\\])*?[^\s\\])\$(?!\d)/g;
+const MD_MATH_RE = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|(?<![\\$])\$(?![\s$])((?:\\.|[^$\\])*?(?:\\.|[^\s\\]))\$(?!\d)/g;
 
 function mdInline(text) {
     // Codice, formule e link vengono messi da parte, così la formattazione (*, _, ~) non li tocca
