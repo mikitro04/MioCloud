@@ -18,12 +18,35 @@ function safeUrl(url) {
     return /^(https?:|mailto:)/i.test(u) ? escapeHtml(u) : null;
 }
 
+// Formule LaTeX con KaTeX (caricato da CDN). Se KaTeX non è disponibile si mostra il sorgente.
+// 'trust: false' impedisce a \href, \url e simili di inserire link o HTML arbitrario.
+function renderMath(tex, display) {
+    if (window.katex) {
+        try {
+            return katex.renderToString(tex, { displayMode: display, throwOnError: false, trust: false, strict: 'ignore' });
+        } catch (_) { /* errore inatteso: mostra il sorgente */ }
+    }
+    const src = escapeHtml(display ? `$$${tex}$$` : `$${tex}$`);
+    return display ? `<pre><code>${src}</code></pre>` : `<code>${src}</code>`;
+}
+
+// $$...$$ e \[...\] (formula centrata), $...$ e \(...\) (nel testo).
+// Per $...$ vale la regola di Pandoc: niente spazio subito dopo l'apertura o prima della chiusura,
+// e nessuna cifra subito dopo la chiusura (così "costa $5 o $10" resta testo normale).
+const MD_MATH_RE = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|(?<![\\$])\$(?![\s$])((?:\\.|[^$\\])*?[^\s\\])\$(?!\d)/g;
+
 function mdInline(text) {
-    // Codice e link vengono messi da parte, così la formattazione (*, _, ~) non li tocca
+    // Codice, formule e link vengono messi da parte, così la formattazione (*, _, ~) non li tocca
     const tokens = [];
     const keep = (html) => `\u0000${tokens.push(html) - 1}\u0000`;
 
     let s = text.replace(/`([^`]+)`/g, (_, c) => keep(`<code>${escapeHtml(c)}</code>`));
+    s = s.replace(MD_MATH_RE, (m, dd, br, pa, d) =>
+        keep(dd !== undefined ? renderMath(dd, true)
+           : br !== undefined ? renderMath(br, true)
+           : pa !== undefined ? renderMath(pa, false)
+           : renderMath(d, false)));
+    s = s.replace(/\\\$/g, '$');
     s = escapeHtml(s);
 
     s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, url) => {
@@ -50,10 +73,11 @@ const MD_LIST_RE = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
 const MD_HR_RE = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/;
 const MD_HEADING_RE = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
 const MD_FENCE_RE = /^\s*(```|~~~)/;
+const MD_MATH_BLOCK_RE = /^\s*(\$\$|\\\[)/;
 const MD_TABLE_SEP_RE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 
 function mdIsBlockStart(line, next) {
-    return MD_FENCE_RE.test(line) || MD_HEADING_RE.test(line) || MD_HR_RE.test(line) ||
+    return MD_FENCE_RE.test(line) || MD_MATH_BLOCK_RE.test(line) || MD_HEADING_RE.test(line) || MD_HR_RE.test(line) ||
         /^\s*>/.test(line) || MD_LIST_RE.test(line) ||
         (line.includes('|') && next !== undefined && MD_TABLE_SEP_RE.test(next));
 }
@@ -132,6 +156,27 @@ function renderMarkdown(src) {
             i++;
             out.push(`<pre><code>${escapeHtml(buf.join('\n'))}</code></pre>`);
             continue;
+        }
+
+        // Formula centrata: $$ ... $$ (o \[ ... \]) su una o più righe
+        if ((m = line.match(MD_MATH_BLOCK_RE))) {
+            const close = m[1] === '$$' ? '$$' : '\\]';
+            const first = line.trim().slice(2);
+            const buf = [];
+            let j = i, rest = first, end = -1;
+            while (true) {
+                end = rest.indexOf(close);
+                if (end !== -1) { buf.push(rest.slice(0, end)); break; }
+                buf.push(rest);
+                if (++j >= lines.length) break;
+                rest = lines[j];
+            }
+            // Solo se la formula si chiude e dopo la chiusura non c'è altro testo
+            if (end !== -1 && !rest.slice(end + 2).trim()) {
+                out.push(`<div class="md-math">${renderMath(buf.join('\n'), true)}</div>`);
+                i = j + 1;
+                continue;
+            }
         }
 
         if ((m = line.match(MD_HEADING_RE))) {

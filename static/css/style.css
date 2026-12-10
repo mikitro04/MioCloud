@@ -57,6 +57,9 @@ body::before {
 .md-body h3 { font-size: 1.2em; }
 .md-body h4, .md-body h5, .md-body h6 { font-size: 1em; color: #d8b4fe; }
 .md-body p, .md-body ul, .md-body ol, .md-body blockquote, .md-body pre, .md-body .md-table { margin: 0 0 1em; }
+.md-body .md-math { margin: 0 0 1em; }
+.md-body .katex { font-size: 1.1em; }
+.md-body .katex-display { margin: 0.5em 0; padding: 0.25em 0; overflow-x: auto; overflow-y: hidden; }
 .md-body ul { list-style: disc; padding-left: 1.6em; }
 .md-body ol { list-style: decimal; padding-left: 1.6em; }
 .md-body li > ul, .md-body li > ol { margin: 0.25em 0 0; }
