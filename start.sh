@@ -3,13 +3,25 @@
 # Spostati nella directory in cui si trova lo script (così BASE_DIR è sempre corretta)
 cd "$(dirname "$0")" || exit 1
 
-# Credenziali di accesso: lette dal file locale .env (escluso da git)
-if [ ! -f .env ]; then
-    echo "ERRORE: file .env mancante. Crealo copiando l'esempio:  cp .env.example .env"
+# File delicati (.env, chiave dei cookie, accessi ospite): in una cartella FUORI da quella del cloud,
+# così non possono mai essere serviti dal sito. Default: la cartella "segreti" accanto al progetto.
+export CLOUD_SECRETS_DIR="${CLOUD_SECRETS_DIR:-$(cd .. && pwd)/segreti}"
+ENV_FILE="$CLOUD_SECRETS_DIR/.env"
+
+if [ -f .env ]; then
+    echo "ATTENZIONE: c'è un file .env dentro la cartella del cloud. Spostalo in $CLOUD_SECRETS_DIR:"
+    echo "    mkdir -p \"$CLOUD_SECRETS_DIR\" && mv .env \"$ENV_FILE\""
     exit 1
 fi
+if [ ! -f "$ENV_FILE" ]; then
+    echo "ERRORE: file $ENV_FILE mancante. Crealo copiando l'esempio:"
+    echo "    mkdir -p \"$CLOUD_SECRETS_DIR\" && cp .env.example \"$ENV_FILE\" && chmod 600 \"$ENV_FILE\""
+    exit 1
+fi
+mkdir -p "$CLOUD_SECRETS_DIR" && chmod 700 "$CLOUD_SECRETS_DIR"
+chmod 600 "$ENV_FILE"
 set -a
-source .env
+source "$ENV_FILE"
 set +a
 
 PORT=8081

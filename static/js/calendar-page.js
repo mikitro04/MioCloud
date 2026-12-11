@@ -45,8 +45,18 @@ function timeLabel(ev) {
 
 // --- Colori ---
 
+// Le attività dei ToDo non hanno un tipo del calendario: prendono il colore della loro lista
+const TASK_TYPE = { id: '__todo', name: 'Attività (ToDo)', color: '#a78bfa' };
+
 function typeOf(ev) {
+    if (ev.task) return { id: TASK_TYPE.id, name: ev.task.list_name, color: ev.task.color };
     return types.find(t => t.id === ev.type) || types[0] || { name: '', color: '#c4b5fd' };
+}
+
+// Casella di spunta di un'attività (cliccabile anche nella griglia e nell'agenda)
+function taskBox(ev, size = 'sm') {
+    return `<span role="checkbox" aria-checked="${ev.task.done}" data-check="${escapeHtml(ev.task.id)}" title="${ev.task.done ? 'Segna da fare' : 'Segna come fatta'}"
+                  style="--c:${ev.task.color}" class="todo-check ${size} ${ev.task.done ? 'done' : ''} pointer-events-auto"></span>`;
 }
 
 // Testo scuro sui colori chiari, chiaro su quelli scuri
@@ -58,11 +68,14 @@ function textOn(hex) {
 
 // --- Dati ---
 
-async function fetchEvents(startDate, endDate) {
-    const res = await apiFetch(`/_calendar/events?start=${dateKey(startDate)}&end=${dateKey(endDate)}`);
+let agendaOverdue = [];            // attività non completate già scadute (in cima all'agenda)
+
+async function fetchEvents(startDate, endDate, withOverdue = false) {
+    const res = await apiFetch(`/_calendar/events?start=${dateKey(startDate)}&end=${dateKey(endDate)}${withOverdue ? '&overdue=1' : ''}`);
     if (!res.ok) throw new Error('Impossibile leggere il calendario');
     const data = await res.json();
     types = data.types;
+    if (withOverdue) agendaOverdue = data.overdue || [];
     return data.events;
 }
 
@@ -122,6 +135,15 @@ function monthBar(it, weekKeys, monthIndex) {
     const place = `grid-column:${it.from + 1} / ${it.to + 2};grid-row:${it.lane + 1}`;
     const outside = parseKey(weekKeys[it.from]).getMonth() !== monthIndex && parseKey(weekKeys[it.to]).getMonth() !== monthIndex;
     const fade = outside ? 'opacity-45' : '';
+
+    if (ev.task) {
+        const time = ev.all_day ? '' : `<span class="text-purple-300/80 shrink-0 tabular-nums">${ev.start.slice(11)}</span>`;
+        return `<button data-id="${escapeHtml(ev.id)}" style="${place}"
+                    class="cal-bar ${fade} pointer-events-auto mx-1 flex items-center gap-1 min-w-0 text-[11px] px-1 rounded hover:bg-purple-900/60 transition ${ev.task.done ? 'text-purple-400/60' : 'text-purple-100'}"
+                    title="${escapeHtml('Attività · ' + ev.title + (ev.task.done ? ' (completata)' : ''))}">
+                    ${taskBox(ev)}${time}<span class="truncate ${ev.task.done ? 'line-through' : ''}">${escapeHtml(ev.title)}</span>
+                </button>`;
+    }
 
     if (ev.all_day || multi) {
         // Barra piena; i lati che continuano nella settimana precedente/successiva restano dritti, con una freccia
@@ -216,6 +238,7 @@ async function renderMonth() {
             openEvent(monthEvents.find(ev => ev.id === bar.dataset.id));
         };
     });
+    bindTaskChecks(grid);
 }
 
 function renderLegend() {
@@ -223,13 +246,30 @@ function renderLegend() {
         `<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full" style="background:${t.color}"></span>${escapeHtml(t.name)}</span>`
     ).join('') + `<span class="ml-auto hidden sm:flex items-center gap-3 text-purple-400/60">
         <span class="flex items-center gap-1"><span class="w-4 h-2.5 rounded-sm bg-purple-300/70"></span>tutto il giorno</span>
-        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-purple-300/70"></span>con orario</span></span>`;
+        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-purple-300/70"></span>con orario</span>
+        <span class="flex items-center gap-1"><span class="todo-check sm" style="--c:#c4b5fd"></span>attività</span></span>`;
 }
 
 // --- Agenda (colonna a sinistra) ---
 
 function agendaItem(ev, dayKey) {
     const t = typeOf(ev);
+    if (ev.task) {
+        const overdue = !ev.task.done && ev.start.slice(0, 10) < todayKey();
+        const due = overdue ? `Scaduta ${fmt(parseKey(ev.start), { day: 'numeric', month: 'short' })}`
+            : ev.task.done ? 'Completata'
+            : ev.all_day ? (ev.start.slice(0, 10) === todayKey() ? 'Scade oggi' : 'Scadenza') : `Entro le ${ev.start.slice(11)}`;
+        const where = [ev.task.list_name, ...ev.task.path].join(' › ');
+        const subs = ev.task.subtasks[1] ? ` · ☑ ${ev.task.subtasks[0]}/${ev.task.subtasks[1]}` : '';
+        return `
+        <div data-id="${escapeHtml(ev.id)}" role="button" tabindex="0" class="agenda-item w-full text-left flex items-center gap-3 rounded-lg px-2.5 py-2 hover:bg-purple-900/40 transition cursor-pointer">
+            ${taskBox(ev, '')}
+            <span class="min-w-0 flex-1">
+                <span class="flex items-center gap-2"><span class="truncate text-sm font-medium ${ev.task.done ? 'line-through text-purple-400/60' : 'text-purple-50'}">${ev.task.starred ? '<span class="text-amber-300">★</span> ' : ''}${escapeHtml(ev.title)}</span></span>
+                <span class="block text-xs truncate mt-0.5 ${overdue ? 'text-rose-300' : 'text-purple-300/70'}">${escapeHtml(due)} · ${escapeHtml(where)}${subs}</span>
+            </span>
+        </div>`;
+    }
     const days = eventDays(ev);
     let when = ev.public_holiday ? 'Giorno festivo' : timeLabel(ev);
     if (days.length > 1) {
@@ -257,13 +297,13 @@ let agendaEvents = [];
 async function renderAgenda() {
     const start = parseKey(todayKey());
     try {
-        agendaEvents = await fetchEvents(start, addDays(start, AGENDA_DAYS));
+        agendaEvents = await fetchEvents(start, addDays(start, AGENDA_DAYS), true);
     } catch {
         document.getElementById('agenda').innerHTML = '<p class="text-sm text-rose-300 px-2">Impossibile leggere il calendario.</p>';
         return;
     }
     // Tipi eliminati nel frattempo: non restano nel filtro
-    agendaFilter = new Set([...agendaFilter].filter(id => types.some(t => t.id === id)));
+    agendaFilter = new Set([...agendaFilter].filter(id => id === TASK_TYPE.id || types.some(t => t.id === id)));
     drawAgenda();
 }
 
@@ -286,12 +326,25 @@ function drawAgenda() {
 
     const html = [];
     if (filtering) {
-        const names = types.filter(t => agendaFilter.has(t.id)).map(t =>
+        const names = [...types, TASK_TYPE].filter(t => agendaFilter.has(t.id)).map(t =>
             `<span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:${t.color}"></span>${escapeHtml(t.name)}</span>`).join(', ');
         html.push(`<div class="flex items-center justify-between gap-2 text-xs text-purple-300/80 bg-purple-950/50 border border-purple-800/50 rounded-lg px-2.5 py-1.5">
                        <span class="min-w-0">Filtro: ${names}</span>
                        <button onclick="clearAgendaFilter()" class="shrink-0 text-violet-300 hover:text-white">Rimuovi</button>
                    </div>`);
+    }
+
+    // Attività scadute e non ancora completate
+    const overdue = !filtering || agendaFilter.has(TASK_TYPE.id) ? agendaOverdue : [];
+    if (overdue.length) {
+        html.push(`
+        <section>
+            <div class="flex items-baseline justify-between px-1 pb-1.5">
+                <h3 class="text-sm font-bold text-rose-300">In ritardo</h3>
+                <span class="text-xs text-purple-300/60">${overdue.length} attività</span>
+            </div>
+            <div class="bg-rose-950/20 border border-rose-800/40 rounded-xl p-1 space-y-0.5">${overdue.map(ev => agendaItem(ev, today)).join('')}</div>
+        </section>`);
     }
 
     const todayList = order(byDay[today] || []);
@@ -329,8 +382,9 @@ function drawAgenda() {
 
     box.innerHTML = html.join('');
     box.querySelectorAll('.agenda-item').forEach(btn => {
-        btn.onclick = () => openEvent(events.find(ev => ev.id === btn.dataset.id));
+        btn.onclick = () => openEvent([...events, ...overdue].find(ev => ev.id === btn.dataset.id));
     });
+    bindTaskChecks(box);
 }
 
 // --- Filtri ---
@@ -349,7 +403,7 @@ function toggleFilterMenu(force) {
 function renderFilterMenu() {
     const counts = {};
     agendaEvents.forEach(ev => { const id = typeOf(ev).id; counts[id] = (counts[id] || 0) + 1; });
-    document.getElementById('filterList').innerHTML = types.map(t => {
+    document.getElementById('filterList').innerHTML = [...types, TASK_TYPE].map(t => {
         const on = agendaFilter.has(t.id);
         return `<button data-type="${escapeHtml(t.id)}" class="filter-opt w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-sm text-left transition ${on ? 'bg-violet-600/25' : 'hover:bg-purple-900/50'}">
                     <span class="w-4 h-4 rounded flex items-center justify-center shrink-0 border" style="border-color:${t.color};background:${on ? t.color : 'transparent'}">
@@ -369,7 +423,7 @@ function renderFilterMenu() {
 
     // Sul pulsante: i colori dei tipi scelti
     const badge = document.getElementById('filterBadge');
-    const chosen = types.filter(t => agendaFilter.has(t.id));
+    const chosen = [...types, TASK_TYPE].filter(t => agendaFilter.has(t.id));
     badge.innerHTML = chosen.slice(0, 4).map(t => `<span class="w-2.5 h-2.5 rounded-full ring-1 ring-[#130a1f]" style="background:${t.color}"></span>`).join('');
     badge.classList.toggle('hidden', chosen.length === 0);
     badge.classList.toggle('flex', chosen.length > 0);
@@ -437,8 +491,8 @@ async function runSearch(q) {
                 <button data-id="${escapeHtml(ev.id)}" class="search-item w-full text-left flex items-stretch gap-2.5 rounded-lg px-2 py-1.5 hover:bg-purple-900/50 transition ${ev.when === 'past' ? 'opacity-70' : ''}">
                     <span class="w-1 rounded-full shrink-0" style="background:${t.color}"></span>
                     <span class="min-w-0 flex-1">
-                        <span class="block truncate text-sm text-purple-50">${highlight(ev.title, q)}</span>
-                        <span class="block text-xs text-purple-300/70 truncate">${escapeHtml(date)} · ${escapeHtml(timeLabel(ev))}${ev.recurring ? ' · si ripete' : ''}</span>
+                        <span class="block truncate text-sm text-purple-50 ${ev.task && ev.task.done ? 'line-through opacity-70' : ''}">${ev.task ? '☐ ' : ''}${highlight(ev.title, q)}</span>
+                        <span class="block text-xs text-purple-300/70 truncate">${escapeHtml(date)} · ${ev.task ? 'attività · ' + escapeHtml(ev.task.list_name) : escapeHtml(timeLabel(ev))}${ev.recurring ? ' · si ripete' : ''}</span>
                     </span>
                 </button>`;
         }).join('');
@@ -471,6 +525,7 @@ document.getElementById('searchInput').addEventListener('keydown', (e) => {
 document.addEventListener('click', (e) => {
     if (!e.target.closest('#searchBox')) toggleSearchResults(false);
     if (isFilterMenuOpen() && !e.target.closest('#filterMenu') && !e.target.closest('#filterBtn')) toggleFilterMenu(false);
+    if (isNewMenuOpen() && !e.target.closest('#newMenu') && !e.target.closest('#newBtn')) toggleNewMenu(false);
 });
 
 // --- Finestre ---
@@ -509,6 +564,10 @@ window.addEventListener('keydown', (e) => {
         toggleFilterMenu(false);
         return;
     }
+    if (isNewMenuOpen()) {
+        toggleNewMenu(false);
+        return;
+    }
     const m = topModal();
     if (m) closeModal(m.id);
 });
@@ -525,6 +584,10 @@ function linkify(text) {
 // Dettaglio di un evento
 function openEvent(ev) {
     if (!ev) return;
+    if (ev.task) {
+        openTask(ev);
+        return;
+    }
     currentEvent = ev;
     const t = typeOf(ev);
     document.getElementById('eventColor').style.background = t.color;
@@ -620,7 +683,9 @@ function openDay(key, list) {
     box.querySelectorAll('.agenda-item').forEach(btn => {
         btn.onclick = () => openEvent(list.find(ev => ev.id === btn.dataset.id));
     });
+    bindTaskChecks(box, () => closeModal('dayModal'));
     document.getElementById('dayAddBtn').onclick = () => { closeModal('dayModal'); openEventForm(null, key); };
+    document.getElementById('dayAddTaskBtn').onclick = () => { closeModal('dayModal'); openTaskForm(null, key); };
     openModal('dayModal');
 }
 
@@ -777,7 +842,14 @@ async function saveTypes() {
 document.getElementById('weekdayRow').innerHTML = WEEKDAYS.map((d, i) =>
     `<div class="${i >= 5 ? 'text-fuchsia-300/70' : 'text-purple-400/70'}">${d}</div>`).join('');
 document.getElementById('headerIcon').innerHTML = calendarIcon('w-8 h-8');
-goToday();
+const hashDate = location.hash.match(/date=(\d{4}-\d{2}-\d{2})/);
+if (hashDate) {
+    const d = parseKey(hashDate[1]);
+    viewMonth = new Date(d.getFullYear(), d.getMonth(), 1);
+    renderMonth();
+} else {
+    goToday();
+}
 renderAgenda();
 
 // Se la pagina resta aperta oltre la mezzanotte, l'agenda e l'icona passano al nuovo giorno
@@ -789,3 +861,179 @@ setInterval(() => {
         refresh();
     }
 }, 60 * 1000);
+
+// --- Attività (dalle liste ToDo) ---
+
+let currentTask = null;           // attività aperta nel dettaglio
+let editingTask = null;           // attività in modifica nel modulo (null = nuova)
+let todoLists = [];
+
+function isNewMenuOpen() {
+    return document.getElementById('newMenu').classList.contains('open');
+}
+
+function toggleNewMenu(force) {
+    const open = typeof force === 'boolean' ? force : !isNewMenuOpen();
+    if (open) { toggleFilterMenu(false); toggleSearchResults(false); }
+    document.getElementById('newMenu').classList.toggle('open', open);
+    document.getElementById('newBtn').setAttribute('aria-expanded', String(open));
+}
+
+async function todoPost(path, body) {
+    const res = await apiFetch(path, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Operazione non riuscita.');
+    todoLists = data.lists || todoLists;
+    return data;
+}
+
+// Caselle cliccabili: completano/riaprono l'attività senza aprirne il dettaglio
+function bindTaskChecks(root, after) {
+    root.querySelectorAll('[data-check]').forEach(box => {
+        box.onclick = async (e) => {
+            e.stopPropagation();
+            const done = !box.classList.contains('done');
+            root.querySelectorAll(`[data-check="${CSS.escape(box.dataset.check)}"]`).forEach(b => b.classList.toggle('done', done));
+            try {
+                await todoPost('/_todo/task', { id: box.dataset.check, done });
+            } catch (err) {
+                alert(err.message);
+            }
+            if (after) after();
+            refresh();
+        };
+    });
+}
+
+function openTask(ev) {
+    currentTask = ev;
+    const t = ev.task;
+    const check = document.getElementById('taskCheck');
+    check.className = `todo-check mt-1 ${t.done ? 'done' : ''}`;
+    check.style.setProperty('--c', t.color);
+    const title = document.getElementById('taskTitle');
+    title.innerText = ev.title;
+    title.classList.toggle('line-through', t.done);
+    title.classList.toggle('text-purple-400', t.done);
+
+    const long = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+    const overdue = !t.done && ev.start.slice(0, 10) < todayKey();
+    document.getElementById('taskWhen').innerHTML =
+        `${overdue ? '<span class="text-rose-300 font-medium">Scaduta · </span>' : ''}Scadenza: ${escapeHtml(capitalize(fmt(parseKey(ev.start), long)))}${ev.all_day ? '' : ` alle ${ev.start.slice(11)}`}${t.done ? ' · <span class="text-emerald-300">completata</span>' : ''}`;
+    document.getElementById('taskWhere').innerHTML =
+        `<span class="w-2.5 h-2.5 rounded-full" style="background:${t.color}"></span>${escapeHtml(t.list_name)}` +
+        t.path.map(p => ` <span class="opacity-50">›</span> ${escapeHtml(p)}`).join('') +
+        (t.starred ? ' <span class="text-amber-300 ml-1">★ preferito</span>' : '');
+    const desc = document.getElementById('taskDescription');
+    desc.innerHTML = ev.description ? linkify(ev.description) : '';
+    desc.classList.toggle('hidden', !ev.description);
+    const subs = document.getElementById('taskSubs');
+    subs.innerText = t.subtasks[1] ? `☑ ${t.subtasks[0]} di ${t.subtasks[1]} sotto-attività completate` : '';
+    subs.classList.toggle('hidden', !t.subtasks[1]);
+    document.getElementById('taskOpenLink').href = `/_todo#task=${encodeURIComponent(t.id)}`;
+    openModal('taskModal');
+}
+
+async function toggleCurrentTask() {
+    if (!currentTask) return;
+    const done = !currentTask.task.done;
+    try {
+        await todoPost('/_todo/task', { id: currentTask.task.id, done });
+    } catch (err) {
+        alert(err.message);
+        return;
+    }
+    currentTask.task.done = done;
+    openTask(currentTask);
+    refresh();
+}
+
+async function deleteCurrentTask() {
+    if (!currentTask) return;
+    const n = currentTask.task.subtasks[1];
+    if (!confirm(`Eliminare l'attività "${currentTask.title}"${n ? ' con tutte le sue sotto-attività' : ''}?`)) return;
+    try {
+        await todoPost('/_todo/task/delete', { id: currentTask.task.id });
+    } catch (err) {
+        alert(err.message);
+        return;
+    }
+    closeModal('taskModal');
+    refresh();
+}
+
+function editCurrentTask() {
+    if (!currentTask) return;
+    const ev = currentTask;
+    closeModal('taskModal');
+    openTaskForm(ev);
+}
+
+async function openTaskForm(ev = null, dayKey = null) {
+    editingTask = ev;
+    const err = document.getElementById('taskFormError');
+    err.classList.add('hidden');
+    try {
+        const res = await apiFetch('/_todo/data');
+        todoLists = (await res.json()).lists || [];
+    } catch {
+        todoLists = [];
+    }
+    const t = ev && ev.task;
+    const remembered = localStorage.getItem('calTaskList');
+    const listId = t ? t.list : (todoLists.some(l => l.id === remembered) ? remembered : (todoLists[0] || {}).id);
+    const select = document.getElementById('tList');
+    select.innerHTML = todoLists.map(l => `<option value="${escapeHtml(l.id)}" ${l.id === listId ? 'selected' : ''}>${escapeHtml(l.name)}</option>`).join('');
+    // Una sotto-attività resta nella lista della sua attività principale
+    const isSub = !!(t && t.path.length);
+    select.disabled = isSub;
+    const note = document.getElementById('tListNote');
+    note.innerText = isSub ? `Sotto-attività di "${t.path[t.path.length - 1]}": la lista si cambia dalla pagina ToDo.` : '';
+    note.classList.toggle('hidden', !isSub);
+
+    document.getElementById('taskFormTitle').innerText = ev ? 'Modifica attività' : 'Nuova attività';
+    document.getElementById('tTitle').value = ev ? ev.title : '';
+    document.getElementById('tDate').value = ev ? ev.start.slice(0, 10) : (dayKey || todayKey());
+    document.getElementById('tTime').value = ev && !ev.all_day ? ev.start.slice(11, 16) : '';
+    document.getElementById('tDescription').value = ev ? ev.description : '';
+    document.getElementById('tStarred').checked = !!(t && t.starred);
+    openModal('taskFormModal');
+    if (!isTouchDevice()) document.getElementById('tTitle').focus();
+}
+
+async function submitTaskForm(e) {
+    e.preventDefault();
+    const d = document.getElementById('tDate').value;
+    const time = document.getElementById('tTime').value;
+    const listId = document.getElementById('tList').value;
+    const body = {
+        title: document.getElementById('tTitle').value.trim(),
+        due: time ? `${d}T${time}` : d,
+        description: document.getElementById('tDescription').value.trim(),
+        starred: document.getElementById('tStarred').checked,
+    };
+    const t = editingTask && editingTask.task;
+    if (t) {
+        body.id = t.id;
+        if (!t.path.length && listId !== t.list) Object.assign(body, { parent: null, list: listId });
+    } else {
+        body.list = listId;
+        localStorage.setItem('calTaskList', listId);
+    }
+    const btn = document.getElementById('taskFormSubmit');
+    btn.disabled = true;
+    try {
+        await todoPost('/_todo/task', body);
+        closeModal('taskFormModal');
+        viewMonth = new Date(parseKey(d).getFullYear(), parseKey(d).getMonth(), 1);
+        refresh();
+    } catch (err) {
+        const box = document.getElementById('taskFormError');
+        box.innerText = err.message;
+        box.classList.remove('hidden');
+    } finally {
+        btn.disabled = false;
+    }
+}

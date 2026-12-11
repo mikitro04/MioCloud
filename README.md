@@ -8,6 +8,7 @@ dispositivo tramite browser, oppure installandolo come app sul telefono.
 - **Cassaforte cifrata** (solo admin): file e nomi cifrati su disco (AES-256), con una password separata.
 - **Note** (solo admin): pagina dedicata con l'elenco delle note (anche in cartelle) e l'editor dei file `.txt` e `.md`, con anteprima formattata, vista affiancata e ricerca anche nel testo.
 - **Calendario** (solo admin): pagina dedicata con vista del mese e agenda dei prossimi impegni. Legge gli eventi esportati da Google Calendar (file `.ics` nella cartella nascosta `.calendar/`; per aggiornarli basta sostituirli con una nuova esportazione), permette di creare eventi dal sito e di organizzarli per tipo con colori personalizzati.
+- **Cose da fare** (solo admin): liste separate (es. ToDoList, Carrello, Uni) con caselle di spunta, sotto-attività annidate (1 → 1.1 → 1.1.1, fino a 5 livelli), descrizioni, scadenze con ora facoltativa e preferiti (★). Le attività con scadenza compaiono anche nel calendario, da cui si possono creare, completare e modificare.
 - **Preferiti** e **registro attività** (accessi, credenziali, operazioni sui file) visibili solo all'admin.
 - **Accesso da internet** tramite tunnel Cloudflare, senza aprire porte sul router.
 - **App per telefono** (PWA): installabile dalla schermata Home.
@@ -46,15 +47,26 @@ cd MioCloud
 # Dipendenza Python (se non l'hai installata con apt)
 pip install -r requirements.txt
 
-# File con le credenziali dell'admin: OBBLIGATORIO
-cp .env.example .env
+# File con le credenziali dell'admin: OBBLIGATORIO, in una cartella FUORI dal progetto
+mkdir -m 700 ../segreti
+cp .env.example ../segreti/.env
+chmod 600 ../segreti/.env
 ```
 
 ### File da aggiungere: `.env`
 
-È l'**unico file che devi creare tu**. Contiene username e password dell'amministratore e **non viene
-caricato su GitHub** (è in `.gitignore`). Il modo più semplice è copiare l'esempio come sopra, poi
-modificarlo:
+È l'**unico file che devi creare tu**. Contiene username e password dell'amministratore e va messo nella
+cartella `segreti` **accanto** al progetto (non dentro), così il sito non può servirlo in nessun caso:
+
+```
+CartellaQualsiasi/
+├── MioCloud/     # il progetto (la cartella visibile dal sito)
+└── segreti/      # .env, .session_secret, .temp_tokens.json (permessi 700/600)
+```
+
+Per usare un'altra cartella imposta la variabile `CLOUD_SECRETS_DIR` prima di avviare `start.sh`; il server
+si rifiuta di partire se la cartella dei segreti è dentro quella del cloud. Il modo più semplice è copiare
+l'esempio come sopra, poi modificarlo:
 
 ```bash
 CLOUD_USER="admin"
@@ -64,7 +76,7 @@ CLOUD_PASS="passwordTemp"
 > ⚠️ `passwordTemp` è la password di prova, pubblica in questo repository. Se il cloud è raggiungibile
 > da internet, **cambiala** con una tua.
 
-Senza `.env` lo script di avvio si ferma con un messaggio di errore; il server rifiuta comunque di partire
+Senza `../segreti/.env` lo script di avvio si ferma con un messaggio di errore; il server rifiuta comunque di partire
 senza una password.
 
 ---
@@ -76,7 +88,7 @@ senza una password.
 ```
 
 Lo script:
-1. legge le credenziali da `.env`;
+1. legge le credenziali da `../segreti/.env`;
 2. avvia il server su `http://127.0.0.1:8081`;
 3. apre un tunnel Cloudflare e stampa nel terminale un indirizzo del tipo
    `https://qualcosa-a-caso.trycloudflare.com`: è il link da usare fuori casa o dal telefono.
@@ -95,7 +107,7 @@ Premi **Ctrl+C** per fermare tutto (server e tunnel).
 ## 4. Utilizzo
 
 ### Admin
-Accedi con le credenziali di `.env`. Vedi tutti i file della cartella del progetto (esclusi quelli del
+Accedi con le credenziali di `../segreti/.env`. Vedi tutti i file della cartella del progetto (esclusi quelli del
 programma) e il **menù laterale** (☰) con: cartelle principali, `File Condivisi`, preferiti,
 registro attività, cassaforte e il pulsante **Genera Accesso 1h**.
 
@@ -134,7 +146,8 @@ selezione multipla · trascina con il mouse per selezionare un'area.
 
 | Cosa vuoi cambiare | Dove |
 |---|---|
-| Username / password admin | `.env` |
+| Username / password admin | `../segreti/.env` |
+| Cartella dei file delicati | variabile `CLOUD_SECRETS_DIR` (default `../segreti`) |
 | Porta del server (default `8081`) | `cloud.py` (in fondo, `port = 8081`) **e** `start.sh` (`PORT=8081`): devono coincidere |
 | Durata sessione admin (7 giorni) e accesso ospite (1 ora) | `cloud.py`: `ADMIN_SESSION_TTL`, `TEMP_TTL` |
 | Tentativi di login prima del blocco e durata del blocco | `cloud.py`: `MAX_ATTEMPTS`, `BLOCK_DURATION` |
@@ -155,8 +168,10 @@ MioCloud/
 ├── start.sh               # avvio di server + tunnel Cloudflare
 ├── cloud.py               # server web: login, file, ospiti, preferiti, registro, cassaforte
 ├── vault.py               # cifratura della cassaforte
+├── calendar_store.py      # calendario (file .ics + eventi creati dal sito)
+├── todo_store.py          # liste di cose da fare
 ├── requirements.txt       # dipendenze Python
-├── .env.example           # modello delle credenziali → da copiare in .env
+├── .env.example           # modello delle credenziali → da copiare in ../segreti/.env
 ├── static/                # interfaccia web
 │   ├── index.html         # pagina principale
 │   ├── login.html         # pagina di accesso
@@ -174,11 +189,12 @@ Sono già in `.gitignore`; non devi crearli tu.
 
 | File | Contenuto |
 |---|---|
-| `.env` | credenziali admin (lo crei tu da `.env.example`) |
-| `.session_secret` | chiave che firma i cookie di accesso. Se la cancelli, tutti devono rifare il login |
-| `.temp_tokens.json` | credenziali ospite attive |
+| `../segreti/.env` | credenziali admin (lo crei tu da `.env.example`) |
+| `../segreti/.session_secret` | chiave che firma i cookie di accesso. Se la cancelli, tutti devono rifare il login |
+| `../segreti/.temp_tokens.json` | accessi ospite attivi (le password sono salvate solo come hash) |
 | `.activity_log.jsonl` | registro attività |
 | `.favorites.json` | preferiti |
+| `.todo/` | liste e attività della pagina "Cose da fare" |
 | `.vault/` | contenuto cifrato della cassaforte. **Fanne un backup**: senza, i file sono persi |
 | `File Condivisi/`, `tmp/` | dati degli utenti |
 
@@ -201,7 +217,7 @@ connessione e riavvia lo script.
 **`ModuleNotFoundError: No module named 'cryptography'`.** Installa la dipendenza:
 `pip install -r requirements.txt` (o `sudo apt install python3-cryptography`).
 
-**`ERRORE: variabile CLOUD_PASS non impostata`.** Manca il file `.env`: `cp .env.example .env`.
+**`ERRORE: variabile CLOUD_PASS non impostata`.** Manca il file `../segreti/.env`: vedi la sezione 2.
 
 **Porta già in uso.** Un'altra istanza è ancora attiva: chiudila (Ctrl+C nel suo terminale) o cambia la porta (vedi sezione 5).
 

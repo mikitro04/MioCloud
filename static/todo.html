@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="it" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cose da fare · My Personal Cloud</title>
+    <link rel="icon" type="image/svg+xml" href="/_static/img/todo.svg">
+    <link rel="manifest" href="/_static/manifest.webmanifest">
+    <meta name="theme-color" content="#160c24">
+    <link rel="apple-touch-icon" href="/_static/img/apple-touch-icon.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/_static/css/style.css">
+</head>
+<body class="bg-[#0d0714] text-purple-50 min-h-screen font-sans relative overflow-x-hidden lg:overflow-hidden">
+
+    <!-- Header -->
+    <header class="bg-[#160c24]/95 backdrop-blur-md border-b border-purple-900/50 px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2.5 sticky top-0 z-20">
+        <div class="flex items-center space-x-2.5 min-w-0">
+            <a href="/" title="Torna al cloud" class="p-2 rounded-lg text-purple-200 hover:text-white hover:bg-purple-900/50 border border-transparent hover:border-purple-800/60 transition shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg>
+            </a>
+            <img src="/_static/img/todo.svg" alt="" class="w-8 h-8 object-contain shrink-0">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-purple-100">Cose da fare</h1>
+        </div>
+
+        <div class="flex items-center space-x-2 shrink-0 ml-auto">
+            <div class="relative">
+                <span class="absolute inset-y-0 left-2.5 flex items-center text-purple-400/60 text-sm pointer-events-none">🔍</span>
+                <input id="searchInput" type="search" autocomplete="off" placeholder="Cerca attività..." oninput="render()"
+                       class="bg-[#0a0510] border border-purple-800/60 focus:border-violet-500 focus:outline-none text-sm rounded-lg pl-8 pr-2 py-1.5 w-36 sm:w-56 sm:focus:w-64 text-purple-100 placeholder-purple-400/40 transition-all">
+            </div>
+            <button onclick="openListForm()" title="Nuova lista" class="bg-violet-600 hover:bg-violet-500 text-white text-sm px-3 py-1.5 rounded-lg font-medium transition shadow-sm shadow-violet-950 flex items-center space-x-1">
+                <span class="text-lg leading-none">+</span><span class="hidden md:inline">Nuova lista</span>
+            </button>
+            <div id="appsSlot"></div>
+        </div>
+    </header>
+
+    <div class="flex flex-col lg:flex-row lg:h-[calc(100vh-61px)]">
+        <!-- Liste -->
+        <aside id="listPane" class="lg:w-72 xl:w-80 shrink-0 bg-[#130a1f]/90 lg:border-r border-b lg:border-b-0 border-purple-900/60 flex flex-col lg:h-full">
+            <nav id="viewNav" class="flex-1 lg:overflow-y-auto p-2 cal-scroll"></nav>
+        </aside>
+
+        <!-- Attività della lista scelta -->
+        <main class="flex-1 min-w-0 flex flex-col lg:h-full">
+            <div class="flex flex-wrap items-center gap-2 px-3 sm:px-6 py-3 border-b border-purple-900/50 bg-[#120a1c]/80">
+                <span id="viewDot" class="w-3.5 h-3.5 rounded-full shrink-0"></span>
+                <h2 id="viewTitle" class="text-lg sm:text-xl font-bold text-purple-50 truncate min-w-0"></h2>
+                <span id="viewCount" class="text-xs text-purple-400/70 whitespace-nowrap"></span>
+                <div class="ml-auto flex items-center gap-2">
+                    <label class="flex items-center gap-1.5 text-xs text-purple-300/80 cursor-pointer select-none">
+                        <input id="showDone" type="checkbox" onchange="toggleShowDone()" class="accent-violet-500 w-3.5 h-3.5"> Mostra completate
+                    </label>
+                    <button id="listMenuBtn" onclick="openListForm(currentList())" title="Modifica lista" class="invisible w-9 h-9 rounded-lg text-purple-200 hover:text-white hover:bg-purple-900/50 border border-purple-800/60 text-lg leading-none">⋯</button>
+                </div>
+            </div>
+
+            <div class="flex-1 lg:overflow-y-auto cal-scroll">
+                <div class="max-w-3xl mx-auto p-3 sm:p-6">
+                    <form id="addForm" onsubmit="addRootTask(event)" class="flex items-center gap-2 mb-4">
+                        <input id="addInput" maxlength="300" autocomplete="off" placeholder="Aggiungi un'attività e premi Invio..." class="cal-input flex-1 !py-2.5">
+                        <input id="addDue" type="date" title="Scadenza (facoltativa)" class="cal-input !w-auto !py-2.5 hidden sm:block">
+                        <button class="bg-violet-600 hover:bg-violet-500 text-white text-sm px-4 py-2.5 rounded-lg font-medium transition shrink-0">Aggiungi</button>
+                    </form>
+                    <div id="taskTree" class="space-y-0.5"></div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Dettaglio attività (a destra su schermi grandi, a tutto schermo sul telefono) -->
+        <aside id="detailPane" class="todo-detail hidden fixed inset-0 lg:static lg:inset-auto z-40 lg:z-auto lg:w-[24rem] xl:w-[26rem] shrink-0 bg-[#130a1f] lg:border-l border-purple-900/60 flex-col lg:h-full">
+            <div class="flex items-center gap-2 px-4 py-3 border-b border-purple-900/50">
+                <button onclick="closeDetail()" title="Chiudi" class="p-1.5 -ml-1 rounded-lg text-purple-200 hover:bg-purple-900/50">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-purple-400/60">Dettagli</span>
+                <button id="dStar" onclick="toggleStar(detailId)" title="Preferito" class="ml-auto text-xl leading-none px-1"></button>
+            </div>
+            <div class="flex-1 overflow-y-auto p-4 space-y-4 text-sm cal-scroll">
+                <div id="dPath" class="text-xs text-purple-400/70 flex flex-wrap items-center gap-1"></div>
+                <div class="flex items-start gap-3">
+                    <button id="dCheck" onclick="toggleDone(detailId)" class="todo-check mt-1"></button>
+                    <textarea id="dTitle" rows="1" maxlength="300" onchange="saveField('title', this.value)" onkeydown="if (event.key === 'Enter') { event.preventDefault(); this.blur(); }"
+                              class="flex-1 bg-transparent text-lg font-semibold text-purple-50 resize-none focus:outline-none border-b border-transparent focus:border-violet-500 pb-0.5"></textarea>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="text-xs text-purple-400/70">Lista
+                        <select id="dList" onchange="moveToList(this.value)" class="cal-input mt-1"></select>
+                    </label>
+                    <div class="text-xs text-purple-400/70">Scadenza
+                        <div class="flex items-center gap-1 mt-1">
+                            <input id="dDueDate" type="date" onchange="saveDue()" class="cal-input !px-2">
+                        </div>
+                    </div>
+                    <label class="text-xs text-purple-400/70">Ora (facoltativa)
+                        <input id="dDueTime" type="time" onchange="saveDue()" class="cal-input mt-1">
+                    </label>
+                    <div class="flex items-end">
+                        <button id="dDueClear" onclick="clearDue()" class="w-full text-xs text-purple-300 hover:text-white bg-purple-950/70 hover:bg-purple-900/60 border border-purple-800/60 rounded-lg py-2 transition">Togli scadenza</button>
+                    </div>
+                </div>
+                <a id="dCalLink" href="#" class="hidden text-xs text-violet-300 hover:text-white">📅 Vedi nel calendario</a>
+
+                <label class="block text-xs text-purple-400/70">Descrizione
+                    <textarea id="dDescription" rows="4" maxlength="4000" placeholder="Aggiungi dettagli, link, note..." onchange="saveField('description', this.value)"
+                              class="cal-input mt-1 resize-y select-text"></textarea>
+                </label>
+
+                <div>
+                    <div class="flex items-center justify-between pb-1.5">
+                        <span class="text-xs text-purple-400/70">Sotto-attività <span id="dSubCount"></span></span>
+                    </div>
+                    <div id="dSubtasks" class="space-y-0.5"></div>
+                    <form id="dSubForm" onsubmit="addSubtaskFromDetail(event)" class="flex items-center gap-2 mt-1.5">
+                        <input id="dSubInput" maxlength="300" autocomplete="off" placeholder="+ Aggiungi sotto-attività" class="cal-input flex-1">
+                    </form>
+                    <p id="dSubLimit" class="hidden text-[11px] text-purple-400/60 mt-1">Livello massimo di sotto-attività raggiunto.</p>
+                </div>
+
+                <p id="dInfo" class="text-[11px] text-purple-400/50"></p>
+                <p id="dError" class="hidden text-xs text-rose-300"></p>
+            </div>
+            <div class="p-3 border-t border-purple-900/50">
+                <button onclick="deleteTask(detailId)" class="w-full bg-rose-600/90 hover:bg-rose-500 text-white text-sm py-2 rounded-lg transition">Elimina attività</button>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Nuova / modifica lista -->
+    <div id="listModal" class="fixed inset-0 bg-black/80 backdrop-blur-xs hidden items-center justify-center z-50 p-4" onclick="if (event.target === this) closeListForm()">
+        <form onsubmit="submitListForm(event)" class="bg-[#160c24] border border-purple-700/70 rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-purple-900/60">
+                <h3 id="listFormTitle" class="font-bold text-purple-50">Nuova lista</h3>
+                <button type="button" onclick="closeListForm()" class="text-purple-400 hover:text-white text-2xl leading-none">&times;</button>
+            </div>
+            <div class="p-5 space-y-3">
+                <div class="flex items-center gap-2">
+                    <input id="lColor" type="color" class="w-11 h-10 rounded-lg bg-transparent border border-purple-800/70 cursor-pointer shrink-0 p-0.5">
+                    <input id="lName" required maxlength="60" placeholder="Nome (es. Carrello, Uni...)" class="cal-input flex-1">
+                </div>
+                <p id="listError" class="hidden text-xs text-rose-300"></p>
+            </div>
+            <div class="flex items-center gap-2 p-4 border-t border-purple-900/50">
+                <button id="listDelete" type="button" onclick="deleteList()" class="hidden bg-rose-600/90 hover:bg-rose-500 text-white text-sm px-3 py-2.5 rounded-lg transition">Elimina</button>
+                <button type="button" onclick="closeListForm()" class="flex-1 bg-purple-950 hover:bg-purple-900 border border-purple-800/60 text-purple-200 text-sm py-2.5 rounded-lg transition">Annulla</button>
+                <button type="submit" class="flex-1 bg-violet-600 hover:bg-violet-500 text-white text-sm py-2.5 rounded-lg font-medium transition">Salva</button>
+            </div>
+        </form>
+    </div>
+
+    <script src="/_static/js/state.js"></script>
+    <script src="/_static/js/calendar.js"></script>
+    <script src="/_static/js/todo-page.js"></script>
+    <script src="/_static/js/apps.js"></script>
+    <script src="/_static/js/pwa.js"></script>
+</body>
+</html>

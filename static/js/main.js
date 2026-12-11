@@ -12,6 +12,12 @@ async function initApp() {
             document.getElementById('appsLauncher').classList.remove('hidden');
         }
     }
+    if (window.location.hash === '#logs') {
+        history.replaceState(null, '', window.location.pathname);
+        loadDir('/', 'replace');
+        if (userRole === 'admin') openActivityModal();
+        return;
+    }
     loadDir(pathFromHash(), "replace");
 }
 

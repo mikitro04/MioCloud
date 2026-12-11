@@ -103,6 +103,9 @@ body::before {
     transform: translateY(6px) scale(0.95);
 }
 .apps-menu.open { opacity: 1; visibility: visible; transform: none; }
+.apps-menu.apps-menu-down { transform-origin: top right; transform: translateY(-6px) scale(0.95); }
+.apps-menu.apps-menu-down.open { transform: none; }
+.apps-menu.apps-menu-down::after { bottom: auto; top: -7px; right: 0.7rem; transform: rotate(225deg); }
 .apps-menu::after {
     content: "";
     position: absolute;
@@ -176,3 +179,22 @@ body::before {
     body.note-open #listPane { display: none; }
     body:not(.note-open) #editorPane { display: none; }
 }
+
+/* Pagina "Cose da fare" e attività nel calendario: casella colorata con il colore della lista (--c) */
+.todo-check {
+    width: 1.25rem; height: 1.25rem; border-radius: 0.4rem; border: 2px solid var(--c, #a78bfa);
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    transition: background-color 0.15s ease, transform 0.1s ease; cursor: pointer;
+}
+.todo-check:hover { background: color-mix(in srgb, var(--c, #a78bfa) 25%, transparent); }
+.todo-check:active { transform: scale(0.9); }
+.todo-check.done { background: var(--c, #a78bfa); }
+.todo-check.done::after {
+    content: ""; width: 0.6rem; height: 0.32rem; margin-top: -0.12rem;
+    border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg);
+}
+.todo-check.sm { width: 0.8rem; height: 0.8rem; border-radius: 0.22rem; border-width: 1.5px; }
+.todo-check.sm.done::after { width: 0.4rem; height: 0.2rem; margin-top: -0.08rem; border-width: 1.5px; }
+/* Sotto-attività: rientrate, con una linea guida a sinistra */
+.todo-children { margin-left: 1.15rem; padding-left: 0.4rem; border-left: 1px solid rgba(126, 34, 206, 0.35); }
+@media (max-width: 1023px) { body.todo-detail-open { overflow: hidden; } }

@@ -18,6 +18,7 @@ from cryptography.exceptions import InvalidTag
 
 from vault import Vault, VaultError, MIN_PASSWORD_LEN
 from calendar_store import CalendarStore, CalendarError
+from todo_store import TodoStore, TodoError
 
 try:
     from PIL import Image, ImageOps  # facoltativo: senza, la griglia usa le foto originali
@@ -28,19 +29,52 @@ except ImportError:
 # quindi può essere largo: con 20 secondi le immagini grandi su connessioni lente venivano troncate.
 socket.setdefaulttimeout(60)
 
-BASE_DIR = os.getcwd()
+# Cartella del cloud = cartella del programma, qualunque sia la cartella da cui lo si avvia
+# (con os.getcwd() un avvio dalla home avrebbe esposto l'intera home all'admin)
+BASE_DIR = os.path.dirname(os.path.realpath(__file__))
 SHARED_FOLDER_NAME = "File Condivisi"
 SHARED_DIR = os.path.realpath(os.path.join(BASE_DIR, SHARED_FOLDER_NAME))
 os.makedirs(SHARED_DIR, exist_ok=True)
 
-TOKENS_FILE = os.path.join(BASE_DIR, ".temp_tokens.json")
-SECRET_FILE = os.path.join(BASE_DIR, ".session_secret")
+# FILE DELICATI (credenziali, chiave dei cookie, accessi ospite): FUORI dalla cartella servita dal sito,
+# così nessun bug nei controlli dei percorsi può renderli scaricabili. Default: ../segreti
+SECRETS_DIR = os.path.realpath(os.environ.get("CLOUD_SECRETS_DIR") or os.path.join(BASE_DIR, os.pardir, "segreti"))
+if SECRETS_DIR == BASE_DIR or SECRETS_DIR.startswith(BASE_DIR + os.sep):
+    raise SystemExit(f"ERRORE: la cartella dei segreti ({SECRETS_DIR}) non può stare dentro la cartella del cloud.")
+os.makedirs(SECRETS_DIR, mode=0o700, exist_ok=True)
+try:
+    os.chmod(SECRETS_DIR, 0o700)
+except OSError:
+    pass
+
+TOKENS_FILE = os.path.join(SECRETS_DIR, ".temp_tokens.json")
+SECRET_FILE = os.path.join(SECRETS_DIR, ".session_secret")
+
+for _old in (".env", ".session_secret", ".temp_tokens.json"):
+    if os.path.exists(os.path.join(BASE_DIR, _old)):
+        print(f"[AVVISO] Trovato '{_old}' nella cartella del cloud: spostalo in {SECRETS_DIR}")
+
+
+def write_private_file(path, data):
+    """Scrive un file leggibile solo dal proprietario (0600), in modo atomico."""
+    tmp = f"{path}.{secrets.token_hex(4)}.tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 # Interfaccia web (HTML, CSS, JS, immagini): cartella nascosta dall'elenco dei file del cloud
 STATIC_DIR = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static"))
 STATIC_URL_PREFIX = "/_static/"
 
-SYSTEM_FILES = {"index.html", "cloud.py", "vault.py", "calendar_store.py", "start.sh", "requirements.txt", "__pycache__",
+SYSTEM_FILES = {"index.html", "cloud.py", "vault.py", "calendar_store.py", "todo_store.py", "start.sh", "requirements.txt", "__pycache__",
                 ".temp_tokens.json", ".session_secret", ".env"}
 
 # CREDENZIALI ADMIN
@@ -55,8 +89,9 @@ if os.path.exists(SECRET_FILE):
         SESSION_SECRET = f.read()
 else:
     SESSION_SECRET = secrets.token_bytes(32)
-    with open(SECRET_FILE, "wb") as f:
-        f.write(SESSION_SECRET)
+    write_private_file(SECRET_FILE, SESSION_SECRET)
+if len(SESSION_SECRET) < 32:
+    raise SystemExit(f"ERRORE: {SECRET_FILE} è troppo corto; cancellalo per generarne uno nuovo.")
 
 ADMIN_SESSION_TTL = 86400 * 7  # 7 giorni
 TEMP_TTL = 3600  # 1 ora
@@ -75,15 +110,26 @@ def load_temp_tokens():
         with open(TOKENS_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
         now = time.time()
-        return {u: info for u, info in data.items() if info.get("expires_at", 0) > now}
+        tokens = {}
+        for u, info in data.items():
+            if info.get("expires_at", 0) <= now:
+                continue
+            if "password" in info:  # formato vecchio, con la password in chiaro
+                info = {"password_hash": hash_guest_password(info["password"]), "expires_at": info["expires_at"]}
+            tokens[u] = info
+        return tokens
     except Exception:
         return {}
 
 
+def hash_guest_password(password):
+    # Le password ospite sono casuali e lunghe: basta un hash veloce, l'importante è non salvarle in chiaro
+    return hashlib.sha256(password.encode("utf-8")).hexdigest()
+
+
 def save_temp_tokens(tokens):
     try:
-        with open(TOKENS_FILE, "w", encoding="utf-8") as f:
-            json.dump(tokens, f)
+        write_private_file(TOKENS_FILE, json.dumps(tokens).encode("utf-8"))
     except Exception as e:
         print(f"[AVVISO] Impossibile salvare i token temporanei: {e}")
 
@@ -262,6 +308,11 @@ NOTE_MAX_BYTES = 2 * 1024 * 1024  # 2 MB: oltre non è più una nota
 # Cartella nascosta ".calendar": file .ics esportati (sola lettura) + data.json con tipi ed eventi del sito
 CALENDAR_DIR = os.path.realpath(os.path.join(BASE_DIR, ".calendar"))
 CALENDAR = CalendarStore(CALENDAR_DIR)
+
+# --- LISTE DI COSE DA FARE (solo admin) ---
+# Cartella nascosta ".todo": data.json con liste e attività; quelle con scadenza compaiono nel calendario
+TODO_DIR = os.path.realpath(os.path.join(BASE_DIR, ".todo"))
+TODO = TodoStore(TODO_DIR)
 
 
 # --- MINIATURE DELLE FOTO ---
@@ -780,7 +831,7 @@ class CloudHandler(SimpleHTTPRequestHandler):
         session = self.get_session()
 
         if not session:
-            if parsed.path in {"/", "/index.html", "/login", "/_calendar", "/_notes"}:
+            if parsed.path in {"/", "/index.html", "/login", "/_calendar", "/_notes", "/_todo"}:
                 self.send_page("login.html")
             else:
                 self.send_json({"error": "Non autenticato"}, status=401)
@@ -932,9 +983,33 @@ class CloudHandler(SimpleHTTPRequestHandler):
             try:
                 start = datetime.date.fromisoformat(params.get("start", [""])[0])
                 end = datetime.date.fromisoformat(params.get("end", [""])[0])
-                self.send_json(CALENDAR.list_events(start, end))
+                result = CALENDAR.list_events(start, end)
             except (ValueError, CalendarError):
                 self.send_json({"error": "Intervallo non valido"}, status=400)
+                return
+            # Attività con scadenza (dalle liste TODO) mescolate agli eventi;
+            # con overdue=1 anche quelle non completate già scadute (per l'agenda)
+            tasks, overdue = TODO.calendar_items(start, end, start if params.get("overdue") == ["1"] else None)
+            result["events"] = sorted(result["events"] + tasks,
+                                      key=lambda e: (e["start"][:10], not e["all_day"], e["start"], e["title"].lower()))
+            result["overdue"] = overdue
+            self.send_json(result)
+            return
+
+        if parsed.path == "/_todo":
+            if role != "admin":
+                self.send_response(302)
+                self.send_header("Location", "/")
+                self.end_headers()
+                return
+            self.send_page("todo.html")
+            return
+
+        if parsed.path == "/_todo/data":
+            if role != "admin":
+                self.send_error(403)
+                return
+            self.send_json(TODO.snapshot())
             return
 
         if parsed.path == "/_thumb":
@@ -977,7 +1052,11 @@ class CloudHandler(SimpleHTTPRequestHandler):
                 today = datetime.date.fromisoformat(params.get("today", [""])[0])
             except ValueError:
                 today = datetime.date.today()
-            self.send_json(CALENDAR.search(query, today))
+            result = CALENDAR.search(query, today)
+            for task in TODO.search(query):
+                task["when"] = "past" if task["start"][:10] < today.isoformat() else "upcoming"
+                result["results"].append(task)
+            self.send_json(result)
             return
 
         if parsed.path == "/_note":
@@ -1104,7 +1183,7 @@ class CloudHandler(SimpleHTTPRequestHandler):
 
                 guest_data = TEMP_TOKENS.get(username)
                 guest_ok = bool(guest_data) and secrets.compare_digest(
-                    password.encode("utf-8"), guest_data["password"].encode("utf-8"))
+                    hash_guest_password(password), guest_data.get("password_hash", ""))
 
             # Fuori dal lock: reset_attempts() riacquisisce AUTH_LOCK (Lock non rientrante)
             if guest_ok:
@@ -1223,6 +1302,36 @@ class CloudHandler(SimpleHTTPRequestHandler):
                 self.send_json({"error": "Impossibile salvare il calendario."}, status=500)
             return
 
+        if parsed.path in {"/_todo/list", "/_todo/list/delete", "/_todo/task", "/_todo/task/delete"}:
+            if role != "admin":
+                self.send_error(403)
+                return
+            try:
+                body = self.read_json_body()
+                if not isinstance(body, dict):
+                    raise ValueError
+                if parsed.path == "/_todo/list":
+                    action, name, data = TODO.save_list(body)
+                    self.audit(action, session, name)
+                elif parsed.path == "/_todo/list/delete":
+                    name, data = TODO.delete_list(str(body.get("id", "")))
+                    self.audit("todo_list_delete", session, name)
+                elif parsed.path == "/_todo/task":
+                    action, title, task_id, data = TODO.save_task(body)
+                    self.audit(action, session, title)
+                    data["saved"] = task_id
+                else:
+                    title, data = TODO.delete_task(str(body.get("id", "")))
+                    self.audit("todo_task_delete", session, title)
+                self.send_json(data)
+            except TodoError as e:
+                self.send_json({"error": str(e)}, status=400)
+            except (ValueError, AttributeError, TypeError):
+                self.send_json({"error": "Richiesta non valida"}, status=400)
+            except OSError:
+                self.send_json({"error": "Impossibile salvare le liste."}, status=500)
+            return
+
         if parsed.path == "/_note/save":
             if role != "admin":
                 self.send_error(403)
@@ -1291,7 +1400,7 @@ class CloudHandler(SimpleHTTPRequestHandler):
                 for u in expired:
                     del TEMP_TOKENS[u]
                 TEMP_TOKENS[guest_user] = {
-                    "password": guest_pass,
+                    "password_hash": hash_guest_password(guest_pass),
                     "expires_at": expires_at
                 }
                 save_temp_tokens(TEMP_TOKENS)
