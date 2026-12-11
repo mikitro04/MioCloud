@@ -113,7 +113,8 @@
                     <img src="/_static/img/lucchetto.png" alt="" class="w-4 h-4 object-contain shrink-0 hidden group-hover:block !ml-0">
                     <span class="hidden md:inline">Chiudi cassaforte</span>
                 </button>
-                <a href="/_logout" title="Esci" class="explorer-only bg-purple-950/60 hover:bg-rose-950/60 border border-purple-800/50 hover:border-rose-500/50 text-purple-300 hover:text-rose-200 text-sm px-2.5 py-1.5 rounded-lg font-medium transition flex items-center justify-center">
+                <!-- Esci: per l'admin è nel cassetto delle app, qui resta solo per gli ospiti (main.js lo mostra) -->
+                <a id="guestLogoutBtn" href="/_logout" title="Esci" class="hidden explorer-only bg-purple-950/60 hover:bg-rose-950/60 border border-purple-800/50 hover:border-rose-500/50 text-purple-300 hover:text-rose-200 text-sm px-2.5 py-1.5 rounded-lg font-medium transition flex items-center justify-center">
                     <img src="/_static/img/logout.png" alt="Esci" class="w-5 h-5 object-contain">
                 </a>
             </div>
@@ -141,10 +142,13 @@
                     <span class="hidden sm:inline">Elimina</span>
                 </button>
             </div>
+
+            <!-- Pulsante "App" (solo admin, main.js lo mostra): fuori dalle due barre, così resta visibile anche con una selezione attiva -->
+            <div id="appsSlot" class="explorer-only hidden"></div>
         </div>
     </header>
 
-    <main id="workspace" class="max-w-7xl mx-auto p-3.5 sm:p-6 pb-24 sm:pb-28 min-h-[calc(100vh-73px)]">
+    <main id="workspace" class="max-w-7xl mx-auto p-3.5 sm:p-6 min-h-[calc(100vh-73px)]">
         <div id="grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-3 sm:gap-4"></div>
     </main>
 
@@ -223,28 +227,6 @@
         </div>
     </div>
 
-    <!-- Modale Registro Attività (solo admin) -->
-    <div id="activityModal" class="fixed inset-0 bg-black/85 backdrop-blur-xs hidden items-center justify-center z-50 p-2 sm:p-4">
-        <div class="bg-[#160c24] border border-purple-700/70 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
-            <div class="flex flex-wrap justify-between items-center gap-2 px-4 sm:px-5 py-3.5 border-b border-purple-900/60">
-                <div class="flex items-center space-x-2">
-                    <img src="/_static/img/log.png" alt="" class="w-6 h-6 object-contain shrink-0">
-                    <h3 class="font-bold text-purple-100">Registro attività</h3>
-                </div>
-                <div class="flex items-center space-x-2">
-                    <select id="activityFilter" onchange="renderActivity()" class="bg-[#0a0510] border border-purple-800/70 focus:border-violet-500 focus:outline-none rounded-lg px-2 py-1 text-xs text-purple-100">
-                        <option value="all">Tutto</option>
-                        <option value="access">Accessi</option>
-                        <option value="credentials">Credenziali</option>
-                        <option value="files">File</option>
-                    </select>
-                    <button onclick="loadActivity()" title="Aggiorna" class="bg-purple-950 hover:bg-purple-900 border border-purple-800/60 text-purple-200 text-xs py-1.5 px-2.5 rounded-lg transition flex items-center justify-center"><img src="/_static/img/reload.png" alt="Aggiorna" class="w-4 h-4 object-contain"></button>
-                    <button onclick="closeActivityModal()" class="text-purple-400 hover:text-white text-2xl leading-none pl-1">&times;</button>
-                </div>
-            </div>
-            <div id="activityList" class="p-3 overflow-y-auto space-y-1.5 flex-1"></div>
-        </div>
-    </div>
 
     <!-- Modale Cassaforte: creazione e sblocco con password (solo admin) -->
     <div id="vaultModal" class="fixed inset-0 bg-black/85 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
@@ -283,18 +265,6 @@
             </div>
             <div id="modalBody" class="p-3 sm:p-4 flex-1 flex items-center justify-center bg-[#08040d] overflow-auto min-h-[60vh]"></div>
         </div>
-    </div>
-
-    <!-- Pulsante "App" in basso a destra (solo admin): nuvoletta con cassaforte, registro, note e link al progetto -->
-    <div id="appsLauncher" class="hidden fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-30">
-        <div id="appsMenu" role="menu" aria-label="Applicazioni" class="apps-menu absolute bottom-full right-0 mb-3 w-64 bg-[#1a0e2b]/95 backdrop-blur-md border border-purple-700/60 rounded-2xl p-3 shadow-2xl shadow-black/70">
-            <div class="px-1 pb-2 text-[11px] font-semibold uppercase tracking-wider text-purple-400/60">Applicazioni</div>
-            <div id="appsGrid" class="grid grid-cols-3 gap-1.5"></div>
-        </div>
-        <button id="appsBtn" onclick="toggleAppsMenu()" title="Applicazioni" aria-haspopup="true" aria-expanded="false" aria-controls="appsMenu"
-                class="w-14 h-14 rounded-2xl bg-[#1f1033] hover:bg-[#2a1645] border border-purple-600/60 hover:border-violet-400 shadow-lg shadow-black/60 flex items-center justify-center transition">
-            <img src="/_static/img/apps.png" alt="Applicazioni" class="w-7 h-7 object-contain pointer-events-none" draggable="false">
-        </button>
     </div>
 
     <!-- L'ordine conta: state.js definisce le variabili usate dagli altri, main.js avvia l'app -->

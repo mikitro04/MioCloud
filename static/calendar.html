@@ -101,12 +101,7 @@
                 <p id="eventWhen" class="text-purple-100"></p>
                 <p id="eventLocation" class="hidden text-purple-200/80 break-words"></p>
                 <p id="eventDescription" class="hidden text-purple-200/70 whitespace-pre-wrap break-words max-h-48 overflow-y-auto select-text"></p>
-                <div class="flex items-center gap-2 pt-1">
-                    <label for="eventType" class="text-xs text-purple-400/70">Tipo</label>
-                    <select id="eventType" onchange="changeEventType()" class="flex-1 bg-[#0a0510] border border-purple-800/70 focus:border-violet-500 focus:outline-none rounded-lg px-2 py-1.5 text-sm text-purple-100"></select>
-                </div>
-                <p id="eventSource" class="text-[11px] text-purple-400/50"></p>
-                <div id="eventActions" class="hidden flex items-center gap-2 pt-2 border-t border-purple-900/40">
+                <div id="eventActions" class="flex items-center gap-2 pt-2 border-t border-purple-900/40">
                     <button onclick="editCurrentEvent()" class="flex-1 bg-purple-950 hover:bg-purple-900 border border-purple-800/60 text-purple-100 text-sm py-2 rounded-lg transition">Modifica</button>
                     <button onclick="deleteCurrentEvent()" class="flex-1 bg-rose-600/90 hover:bg-rose-500 text-white text-sm py-2 rounded-lg transition">Elimina</button>
                 </div>
@@ -141,6 +136,8 @@
             <div class="p-5 space-y-3 overflow-y-auto text-sm">
                 <input id="fTitle" required maxlength="200" placeholder="Titolo" class="cal-input text-base font-medium">
                 <select id="fType" class="cal-input"></select>
+                <!-- Date e ripetizione: nascoste per le festività, che hanno date calcolate -->
+                <div id="fWhenBlock" class="space-y-3">
                 <label class="flex items-center gap-2 text-purple-200 cursor-pointer select-none">
                     <input id="fAllDay" type="checkbox" onchange="updateFormTimes()" class="accent-violet-500 w-4 h-4"> Tutto il giorno
                 </label>
@@ -150,13 +147,28 @@
                     <label class="text-xs text-purple-400/70">Fine<input id="fEndDate" type="date" required class="cal-input mt-1"></label>
                     <label class="text-xs text-purple-400/70 cal-time">Ora<input id="fEndTime" type="time" class="cal-input mt-1"></label>
                 </div>
-                <select id="fRepeat" class="cal-input">
+                <select id="fRepeat" onchange="updateRepeatEnd()" class="cal-input">
                     <option value="">Non si ripete</option>
                     <option value="daily">Ogni giorno</option>
                     <option value="weekly">Ogni settimana</option>
                     <option value="monthly">Ogni mese</option>
                     <option value="yearly">Ogni anno</option>
+                    <option id="fRepeatCustom" value="custom">Come nel calendario importato</option>
                 </select>
+                <!-- Fine della ripetizione: mai, dopo un certo numero di volte o in un certo giorno -->
+                <div id="fRepeatEndRow" class="hidden flex-wrap items-center gap-2 text-purple-200">
+                    <span class="text-xs text-purple-400/70">Termina</span>
+                    <select id="fRepeatEnd" onchange="updateRepeatEnd()" class="cal-input !w-auto flex-1">
+                        <option value="">Mai</option>
+                        <option value="count">Dopo un numero di volte</option>
+                        <option value="until">Il giorno</option>
+                    </select>
+                    <label id="fRepeatCountBox" class="hidden items-center gap-1.5 text-xs text-purple-300/80">
+                        <input id="fRepeatCount" type="number" min="1" max="1000" step="1" class="cal-input !w-20"> volte
+                    </label>
+                    <input id="fRepeatUntil" type="date" class="hidden cal-input !w-auto">
+                </div>
+                </div>
                 <input id="fLocation" maxlength="300" placeholder="Luogo (facoltativo)" class="cal-input">
                 <textarea id="fDescription" rows="3" maxlength="4000" placeholder="Descrizione (facoltativa)" class="cal-input resize-y"></textarea>
                 <p id="formError" class="hidden text-xs text-rose-300"></p>
@@ -246,6 +258,7 @@
     <script src="/_static/js/state.js"></script>
     <script src="/_static/js/calendar.js"></script>
     <script src="/_static/js/calendar-page.js"></script>
+    <script src="/_static/js/activity.js"></script>
     <script src="/_static/js/apps.js"></script>
     <script src="/_static/js/pwa.js"></script>
 </body>

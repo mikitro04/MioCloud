@@ -8,6 +8,7 @@ async function initApp() {
         if (userRole === 'guest') {
             document.getElementById('hamburgerBtn').classList.add('hidden');
             document.getElementById('guestBadge').classList.remove('hidden');
+            document.getElementById('guestLogoutBtn').classList.remove('hidden');
         } else {
             document.getElementById('appsLauncher').classList.remove('hidden');
         }

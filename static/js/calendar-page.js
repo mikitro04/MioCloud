@@ -9,6 +9,7 @@ let types = [];
 let monthEvents = [];
 let currentEvent = null;          // evento aperto nel dettaglio
 let editingUid = null;            // evento in modifica nel modulo (null = nuovo)
+let editingHoliday = false;       // festività in modifica: le date restano quelle calcolate
 let typesDraft = [];
 
 // --- Date ---
@@ -605,6 +606,8 @@ function openEvent(ev) {
     } else if (ev.recurring) {
         const rep = { daily: 'ogni giorno', weekly: 'ogni settimana', monthly: 'ogni mese', yearly: 'ogni anno' }[ev.repeat];
         when += rep ? ` · si ripete ${rep}` : ' · evento ricorrente';
+        if (rep && ev.repeat_count) when += ` · ${ev.repeat_count} ${ev.repeat_count === 1 ? 'volta' : 'volte'}`;
+        else if (rep && ev.repeat_until) when += ` · fino al ${fmt(parseKey(ev.repeat_until), { day: 'numeric', month: 'long', year: 'numeric' })}`;
     }
     document.getElementById('eventWhen').innerText = when;
 
@@ -615,51 +618,16 @@ function openEvent(ev) {
     desc.innerHTML = ev.description ? linkify(ev.description) : '';
     desc.classList.toggle('hidden', !ev.description);
 
-    document.getElementById('eventType').innerHTML = typeOptions(ev.type);
-    document.getElementById('eventSource').innerText = ev.local
-        ? 'Creato dal sito'
-        : ev.holiday
-            ? `${ev.public_holiday ? 'Giorno festivo nazionale' : 'Ricorrenza'} · calcolata automaticamente ogni anno · si può cambiare solo il tipo`
-            : `Importato da Google Calendar (${ev.source}) · si può cambiare solo il tipo`;
-    const actions = document.getElementById('eventActions');
-    actions.classList.toggle('hidden', !ev.local);
-    actions.classList.toggle('flex', ev.local);
     openModal('eventModal');
 }
 
-async function changeEventType() {
-    if (!currentEvent) return;
-    const type = document.getElementById('eventType').value;
-    const body = currentEvent.local ? localEventBody(currentEvent, type) : { uid: currentEvent.uid, type };
-    const res = await apiFetch('/_calendar/event', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
-    });
-    if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        alert(data.error || 'Impossibile cambiare il tipo.');
-        return;
-    }
-    currentEvent.type = type;
-    document.getElementById('eventColor').style.background = typeOf(currentEvent).color;
-    refresh();
-}
-
-// Dati di un evento del sito nel formato richiesto dal server (fine dei giorni interi inclusa)
-// Per gli eventi ripetuti vale per tutta la serie: date e orari sono quelli della prima occorrenza
-function localEventBody(ev, type = ev.type) {
-    const s = ev.series || ev;
-    const end = ev.all_day ? dateKey(addDays(parseKey(s.end), -1)) : s.end;
-    return {
-        uid: ev.uid, title: ev.title, type, all_day: ev.all_day, start: s.start, end,
-        location: ev.location, description: ev.description, repeat: ev.repeat
-    };
-}
-
 async function deleteCurrentEvent() {
-    if (!currentEvent || !currentEvent.local) return;
-    const msg = currentEvent.recurring
-        ? `Eliminare "${currentEvent.title}" e tutte le sue ripetizioni?`
-        : `Eliminare "${currentEvent.title}"?`;
+    if (!currentEvent) return;
+    const msg = currentEvent.holiday
+        ? `Eliminare "${currentEvent.title}" da tutti gli anni?`
+        : currentEvent.recurring
+            ? `Eliminare "${currentEvent.title}" e tutte le sue ripetizioni?`
+            : `Eliminare "${currentEvent.title}"?`;
     if (!confirm(msg)) return;
     const res = await apiFetch('/_calendar/event/delete', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid: currentEvent.uid })
@@ -698,6 +666,29 @@ function updateFormTimes() {
     document.getElementById('fEndTime').required = !allDay;
 }
 
+// Fine della ripetizione: visibile solo per le ripetizioni del modulo (non per le regole importate)
+function updateRepeatEnd() {
+    const repeat = document.getElementById('fRepeat').value;
+    const row = document.getElementById('fRepeatEndRow');
+    const show = !!repeat && repeat !== 'custom';
+    row.classList.toggle('hidden', !show);
+    row.classList.toggle('flex', show);
+    const mode = document.getElementById('fRepeatEnd').value;
+    const countBox = document.getElementById('fRepeatCountBox');
+    countBox.classList.toggle('hidden', mode !== 'count');
+    countBox.classList.toggle('flex', mode === 'count');
+    const until = document.getElementById('fRepeatUntil');
+    until.classList.toggle('hidden', mode !== 'until');
+    document.getElementById('fRepeatCount').required = show && mode === 'count';
+    until.required = show && mode === 'until';
+    if (mode === 'count' && !document.getElementById('fRepeatCount').value) document.getElementById('fRepeatCount').value = 10;
+    if (mode === 'until') {
+        const sd = document.getElementById('fStartDate').value;
+        until.min = sd;
+        if (!until.value || until.value < sd) until.value = sd;
+    }
+}
+
 function syncEndDate() {
     const s = document.getElementById('fStartDate').value;
     const e = document.getElementById('fEndDate');
@@ -706,7 +697,9 @@ function syncEndDate() {
 
 function openEventForm(ev = null, dayKey = null) {
     editingUid = ev ? ev.uid : null;
+    editingHoliday = !!(ev && ev.holiday);
     document.getElementById('formTitle').innerText = ev ? 'Modifica evento' : 'Nuovo evento';
+    document.getElementById('fWhenBlock').classList.toggle('hidden', editingHoliday);
     document.getElementById('formError').classList.add('hidden');
     document.getElementById('fType').innerHTML = typeOptions(ev ? ev.type : (types.find(t => t.id === 'generici') || types[0] || {}).id);
 
@@ -722,16 +715,24 @@ function openEventForm(ev = null, dayKey = null) {
     document.getElementById('fEndDate').value = ev
         ? (ev.all_day ? dateKey(addDays(parseKey(ev.end), -1)) : ev.end.slice(0, 10)) : day;
     document.getElementById('fEndTime').value = ev && !ev.all_day ? ev.end.slice(11) : afterThat;
+    // "Come nel calendario importato" compare solo per gli eventi che hanno una regola importata
+    const custom = !!ev && ev.repeat === 'custom';
+    document.getElementById('fRepeatCustom').hidden = !custom;
+    document.getElementById('fRepeatCustom').disabled = !custom;
     document.getElementById('fRepeat').value = ev ? (ev.repeat || '') : '';
+    document.getElementById('fRepeatEnd').value = ev && ev.repeat_count ? 'count' : ev && ev.repeat_until ? 'until' : '';
+    document.getElementById('fRepeatCount').value = ev && ev.repeat_count ? ev.repeat_count : '';
+    document.getElementById('fRepeatUntil').value = ev && ev.repeat_until ? ev.repeat_until : '';
     document.getElementById('fLocation').value = ev ? ev.location : '';
     document.getElementById('fDescription').value = ev ? ev.description : '';
     updateFormTimes();
+    updateRepeatEnd();
     openModal('formModal');
     if (!isTouchDevice()) document.getElementById('fTitle').focus();
 }
 
 function editCurrentEvent() {
-    if (!currentEvent || !currentEvent.local) return;
+    if (!currentEvent) return;
     const ev = currentEvent;
     closeModal('eventModal');
     // Gli eventi ripetuti si modificano a partire dalla prima occorrenza della serie
@@ -750,11 +751,14 @@ async function submitEventForm(e) {
         start: allDay ? sd : `${sd}T${document.getElementById('fStartTime').value}`,
         end: allDay ? ed : `${ed}T${document.getElementById('fEndTime').value}`,
         repeat: document.getElementById('fRepeat').value,
+        repeat_end: document.getElementById('fRepeatEnd').value,
+        repeat_count: Number(document.getElementById('fRepeatCount').value) || null,
+        repeat_until: document.getElementById('fRepeatUntil').value,
         location: document.getElementById('fLocation').value.trim(),
         description: document.getElementById('fDescription').value.trim(),
     };
     const err = document.getElementById('formError');
-    if (body.end < body.start) {
+    if (!editingHoliday && body.end < body.start) {
         err.innerText = "La fine deve essere dopo l'inizio.";
         err.classList.remove('hidden');
         return;
