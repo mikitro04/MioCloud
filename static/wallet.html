@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="it" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Wallet · My Personal Cloud</title>
+    <link rel="icon" type="image/svg+xml" href="/_static/img/wallet.svg">
+    <link rel="manifest" href="/_static/manifest.webmanifest">
+    <meta name="theme-color" content="#160c24">
+    <link rel="apple-touch-icon" href="/_static/img/apple-touch-icon.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/_static/css/style.css">
+</head>
+<body class="wallet-page bg-[#0d0714] text-purple-50 min-h-screen font-sans relative overflow-x-hidden">
+
+    <!-- Header -->
+    <header class="bg-[#160c24]/95 backdrop-blur-md border-b border-purple-900/50 px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2.5 sticky top-0 z-20">
+        <div class="flex items-center space-x-2.5 min-w-0">
+            <a href="/" title="Torna al cloud" class="p-2 rounded-lg text-purple-200 hover:text-white hover:bg-purple-900/50 border border-transparent hover:border-purple-800/60 transition shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg>
+            </a>
+            <img src="/_static/img/wallet.svg" alt="" class="w-8 h-8 object-contain shrink-0">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-purple-100">Wallet</h1>
+        </div>
+        <div class="flex items-center space-x-2 shrink-0 ml-auto">
+            <!-- Aggiungere o togliere soldi da un saldo -->
+            <button onclick="openTxForm('in')" title="Nuova entrata" aria-label="Nuova entrata" class="w-income-btn text-sm px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-lg font-medium transition flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+                <span class="hidden sm:inline">Entrata</span>
+            </button>
+            <button onclick="openTxForm('out')" title="Nuova uscita" aria-label="Nuova uscita" class="w-expense-btn text-sm px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-lg font-medium transition flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M5 12h14"/></svg>
+                <span class="hidden sm:inline">Uscita</span>
+            </button>
+            <div id="appsSlot"></div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto p-3 sm:p-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
+
+        <!-- Saldi -->
+        <section class="w-card">
+            <div class="w-card-head">
+                <h2 class="w-card-title">Saldi</h2>
+                <button onclick="openAccountForm()" title="Nuovo saldo" class="text-xs text-purple-200 hover:text-white bg-purple-950/70 hover:bg-purple-900/60 border border-purple-800/60 rounded-lg px-2.5 py-1 transition">+ Nuovo</button>
+            </div>
+            <div class="mb-3">
+                <div class="text-[11px] text-purple-300/60">Totale</div>
+                <div id="totalBalance" class="text-3xl font-bold tracking-tight tabular-nums text-purple-50">–</div>
+            </div>
+            <ul id="accountsList" class="space-y-1.5"></ul>
+        </section>
+
+        <!-- Questo mese -->
+        <section class="w-card">
+            <div class="w-card-head">
+                <h2 class="w-card-title">Questo mese</h2>
+                <span id="monthNowLabel" class="text-xs text-purple-300/60"></span>
+            </div>
+            <div id="donutNow" class="w-donut"></div>
+        </section>
+
+        <!-- Mese scorso -->
+        <section class="w-card md:col-span-2 xl:col-span-1">
+            <div class="w-card-head">
+                <h2 class="w-card-title">Mese scorso</h2>
+                <span id="monthPrevLabel" class="text-xs text-purple-300/60"></span>
+            </div>
+            <div id="donutPrev" class="w-donut"></div>
+        </section>
+
+        <!-- Andamento del saldo -->
+        <section class="w-card md:col-span-2">
+            <div class="w-card-head flex-wrap gap-2">
+                <h2 class="w-card-title">Andamento del saldo</h2>
+                <div id="periodChips" class="flex items-center gap-1" role="group" aria-label="Periodo"></div>
+            </div>
+            <div id="lineChart" class="relative h-64 sm:h-72"></div>
+        </section>
+
+        <!-- Ultimi 7 giorni -->
+        <section class="w-card md:col-span-2 xl:col-span-1">
+            <div class="w-card-head">
+                <h2 class="w-card-title">Ultimi 7 giorni</h2>
+                <div class="flex items-center gap-3 text-xs text-purple-200/80">
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm" style="background: var(--w-income)"></span>Entrate</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm" style="background: var(--w-expense)"></span>Uscite</span>
+                </div>
+            </div>
+            <div id="barChart" class="relative h-64 sm:h-72"></div>
+        </section>
+
+        <!-- Ultime transazioni -->
+        <section class="w-card md:col-span-2 xl:col-span-3">
+            <div class="w-card-head">
+                <h2 class="w-card-title">Ultime transazioni</h2>
+                <a href="/_wallet/export.csv" download title="Scarica tutti i saldi e le transazioni in un file CSV (Excel, LibreOffice)"
+                   class="text-xs text-purple-200 hover:text-white bg-purple-950/70 hover:bg-purple-900/60 border border-purple-800/60 rounded-lg px-2.5 py-1 transition flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
+                    Esporta CSV
+                </a>
+            </div>
+            <ul id="recentList" class="divide-y divide-purple-900/40"></ul>
+            <button id="allTxBtn" onclick="openAllTransactions()" class="hidden mt-3 w-full bg-purple-950/80 hover:bg-purple-900/70 border border-purple-800/60 text-purple-100 text-sm py-2 rounded-lg font-medium transition">
+                Vedi tutte le transazioni
+            </button>
+        </section>
+    </main>
+
+    <!-- Tutte le transazioni -->
+    <div id="allTxModal" class="w-modal fixed inset-0 bg-black/80 backdrop-blur-xs hidden items-center justify-center z-50 p-3 sm:p-4" onclick="if (event.target === this) closeAllTransactions()">
+        <div class="bg-[#160c24] border border-purple-700/70 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-purple-900/60">
+                <h3 class="font-bold text-purple-50">Tutte le transazioni</h3>
+                <div class="flex items-center gap-2">
+                    <a id="txExportLink" href="/_wallet/export.csv" download title="Scarica in CSV le transazioni mostrate"
+                       class="text-xs text-purple-200 hover:text-white bg-purple-950/70 hover:bg-purple-900/60 border border-purple-800/60 rounded-lg px-2.5 py-1 transition flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
+                        CSV
+                    </a>
+                    <select id="txAccountFilter" onchange="renderAllTransactions()" class="bg-[#0a0510] border border-purple-800/70 focus:border-violet-500 focus:outline-none rounded-lg px-2 py-1 text-xs text-purple-100"></select>
+                    <button onclick="closeAllTransactions()" title="Chiudi" class="text-purple-400 hover:text-white text-2xl leading-none pl-1">&times;</button>
+                </div>
+            </div>
+            <div id="allTxList" class="p-3 sm:p-4 overflow-y-auto cal-scroll"></div>
+        </div>
+    </div>
+
+    <!-- Nuova entrata / uscita, o modifica -->
+    <div id="txModal" class="w-modal fixed inset-0 bg-black/80 backdrop-blur-xs hidden items-center justify-center z-50 p-3 sm:p-4">
+        <form onsubmit="submitTxForm(event)" class="bg-[#160c24] border border-purple-700/70 rounded-2xl w-full max-w-md max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-purple-900/60">
+                <h3 id="txFormTitle" class="font-bold text-purple-50">Nuova entrata</h3>
+                <button type="button" onclick="closeWModal('txModal')" class="text-purple-400 hover:text-white text-2xl leading-none">&times;</button>
+            </div>
+            <div class="p-5 space-y-3 overflow-y-auto text-sm">
+                <!-- Entrata o uscita (si può cambiare anche in modifica) -->
+                <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#0a0510] border border-purple-900/60" role="radiogroup" aria-label="Tipo di movimento">
+                    <button type="button" id="txKindIn" role="radio" onclick="setTxKind('in')" class="w-kind w-kind-in py-2 rounded-lg font-medium transition">Entrata</button>
+                    <button type="button" id="txKindOut" role="radio" onclick="setTxKind('out')" class="w-kind w-kind-out py-2 rounded-lg font-medium transition">Uscita</button>
+                </div>
+                <label class="block text-xs text-purple-400/70">Importo
+                    <div class="relative mt-1">
+                        <input id="txAmount" required inputmode="decimal" autocomplete="off" placeholder="0,00" oninput="this.setCustomValidity('')"
+                               class="cal-input !text-2xl !font-bold !py-2.5 !pr-10 tabular-nums">
+                        <span class="absolute inset-y-0 right-3 flex items-center text-xl text-purple-300/60 pointer-events-none">€</span>
+                    </div>
+                </label>
+                <label class="block text-xs text-purple-400/70">Saldo
+                    <select id="txAccount" required class="cal-input mt-1"></select>
+                </label>
+                <label class="block text-xs text-purple-400/70">Data
+                    <input id="txDate" type="date" required class="cal-input mt-1">
+                </label>
+                <!-- Categoria: si sceglie dal selettore (obbligatoria, diversa per entrate e uscite) -->
+                <div class="text-xs text-purple-400/70">Categoria
+                    <button type="button" id="txCategoryBtn" onclick="openCategoryPicker()" class="cal-input mt-1 !flex items-center gap-2.5 text-left hover:border-violet-500 transition"></button>
+                </div>
+                <label class="block text-xs text-purple-400/70"><span id="txPartyLabel">Da chi</span>
+                    <input id="txParty" list="txPartyList" maxlength="80" autocomplete="off" class="cal-input mt-1">
+                    <datalist id="txPartyList"></datalist>
+                </label>
+                <label class="block text-xs text-purple-400/70">Note
+                    <textarea id="txNote" rows="2" maxlength="1000" placeholder="Facoltative" class="cal-input mt-1 resize-y"></textarea>
+                </label>
+                <p id="txError" class="hidden text-xs text-rose-300"></p>
+            </div>
+            <div class="flex items-center gap-2 p-4 border-t border-purple-900/50">
+                <button type="button" id="txDeleteBtn" onclick="deleteTx()" title="Elimina" class="hidden bg-rose-600/90 hover:bg-rose-500 text-white text-sm px-3 py-2.5 rounded-lg transition">Elimina</button>
+                <button type="button" onclick="closeWModal('txModal')" class="flex-1 bg-purple-950 hover:bg-purple-900 border border-purple-800/60 text-purple-200 text-sm py-2.5 rounded-lg transition">Annulla</button>
+                <button id="txSubmit" type="submit" class="flex-1 bg-violet-600 hover:bg-violet-500 disabled:opacity-60 text-white text-sm py-2.5 rounded-lg font-medium transition">Salva</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Selettore della categoria: tutte le macrocategorie restano visibili, al clic si aprono le sottocategorie -->
+    <div id="categoryModal" class="w-modal fixed inset-0 bg-black/80 backdrop-blur-xs hidden items-end sm:items-center justify-center z-50 sm:p-4" onclick="if (event.target === this) closeWModal('categoryModal')">
+        <div class="bg-[#160c24] border border-purple-700/70 rounded-t-2xl sm:rounded-2xl w-full max-w-md max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-purple-900/60">
+                <h3 id="categoryPickerTitle" class="font-bold text-purple-50">Categoria</h3>
+                <button type="button" onclick="closeWModal('categoryModal')" class="text-purple-400 hover:text-white text-2xl leading-none">&times;</button>
+            </div>
+            <div id="categoryPicker" class="p-2 overflow-y-auto cal-scroll"></div>
+        </div>
+    </div>
+
+    <!-- Nuovo saldo / modifica -->
+    <div id="accountModal" class="w-modal fixed inset-0 bg-black/80 backdrop-blur-xs hidden items-center justify-center z-50 p-3 sm:p-4">
+        <form onsubmit="submitAccountForm(event)" class="bg-[#160c24] border border-purple-700/70 rounded-2xl w-full max-w-md max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-purple-900/60">
+                <h3 id="accountFormTitle" class="font-bold text-purple-50">Nuovo saldo</h3>
+                <button type="button" onclick="closeWModal('accountModal')" class="text-purple-400 hover:text-white text-2xl leading-none">&times;</button>
+            </div>
+            <div class="p-5 space-y-3 overflow-y-auto text-sm">
+                <p id="accountHint" class="hidden text-xs text-purple-300/80 bg-purple-950/60 border border-purple-800/50 rounded-lg px-3 py-2">Per registrare un movimento serve prima un saldo da cui prendere o in cui mettere i soldi.</p>
+                <label class="block text-xs text-purple-400/70">Nome
+                    <input id="accName" required maxlength="60" placeholder="es. Portafoglio, Borsa di studio" class="cal-input mt-1">
+                </label>
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="block text-xs text-purple-400/70">Importo di partenza
+                        <div class="relative mt-1">
+                            <input id="accInitial" inputmode="decimal" autocomplete="off" placeholder="0,00" oninput="this.setCustomValidity('')" class="cal-input !pr-8 tabular-nums">
+                            <span class="absolute inset-y-0 right-3 flex items-center text-purple-300/60 pointer-events-none">€</span>
+                        </div>
+                    </label>
+                    <label class="block text-xs text-purple-400/70">Dal giorno
+                        <input id="accStart" type="date" required class="cal-input mt-1">
+                    </label>
+                </div>
+                <p class="text-[11px] text-purple-400/60">L'importo di partenza è quanto c'era nel saldo quel giorno: non conta come entrata.</p>
+                <p id="accountError" class="hidden text-xs text-rose-300"></p>
+            </div>
+            <div class="flex items-center gap-2 p-4 border-t border-purple-900/50">
+                <button type="button" id="accDeleteBtn" onclick="deleteAccount()" title="Elimina" class="hidden bg-rose-600/90 hover:bg-rose-500 text-white text-sm px-3 py-2.5 rounded-lg transition">Elimina</button>
+                <button type="button" onclick="closeWModal('accountModal')" class="flex-1 bg-purple-950 hover:bg-purple-900 border border-purple-800/60 text-purple-200 text-sm py-2.5 rounded-lg transition">Annulla</button>
+                <button id="accSubmit" type="submit" class="flex-1 bg-violet-600 hover:bg-violet-500 disabled:opacity-60 text-white text-sm py-2.5 rounded-lg font-medium transition">Salva</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Tooltip condiviso dai grafici -->
+    <div id="wTooltip" class="w-tooltip" role="status" aria-live="polite"></div>
+
+    <script src="/_static/js/state.js"></script>
+    <script src="/_static/js/calendar.js"></script>
+    <script src="/_static/js/wallet-page.js"></script>
+    <script src="/_static/js/activity.js"></script>
+    <script src="/_static/js/apps.js"></script>
+    <script src="/_static/js/pwa.js"></script>
+</body>
+</html>

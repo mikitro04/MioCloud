@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="48" height="48">
+<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="22" y2="22"><stop offset="0" stop-color="#c4b5fd"/><stop offset=".55" stop-color="#a855f7"/><stop offset="1" stop-color="#e879f9"/></linearGradient></defs>
+<style>*{fill:none;stroke:url(#g);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.F{fill:url(#g);fill-opacity:.22}</style>
+<title>Pranzi/Cene</title>
+<circle class="F" cx="12" cy="13" r="6"/><circle cx="12" cy="13" r="3.2"/><path d="M3 4v4a1.5 1.5 0 0 0 3 0V4M4.5 9.5V21M21 4c-1.5.8-2 3-2 5h2v12"/>
+</svg>

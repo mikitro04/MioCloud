@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="48" height="48">
+<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="22" y2="22"><stop offset="0" stop-color="#c4b5fd"/><stop offset=".55" stop-color="#a855f7"/><stop offset="1" stop-color="#e879f9"/></linearGradient></defs>
+<style>*{fill:none;stroke:url(#g);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.F{fill:url(#g);fill-opacity:.22}</style>
+<title>Proventi finanziari</title>
+<path d="M3 20.5h18"/><rect class="F" x="4.5" y="14" width="3" height="6.5" rx=".6"/><rect class="F" x="10.5" y="11" width="3" height="9.5" rx=".6"/><rect class="F" x="16.5" y="8" width="3" height="12.5" rx=".6"/><path d="m4 10 5-4.5 3.5 2.5L19 3M15.5 3H19v3.5"/>
+</svg>

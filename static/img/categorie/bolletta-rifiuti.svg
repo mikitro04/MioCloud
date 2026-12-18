@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="48" height="48">
+<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="22" y2="22"><stop offset="0" stop-color="#c4b5fd"/><stop offset=".55" stop-color="#a855f7"/><stop offset="1" stop-color="#e879f9"/></linearGradient></defs>
+<style>*{fill:none;stroke:url(#g);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.F{fill:url(#g);fill-opacity:.22}</style>
+<title>Bolletta rifiuti</title>
+<path class="F" d="M5.5 7h13l-1.2 12.6a1.5 1.5 0 0 1-1.5 1.4H8.2a1.5 1.5 0 0 1-1.5-1.4z"/><path d="M3.5 7h17M9 7V4.5h6V7M10 11v6M14 11v6"/>
+</svg>

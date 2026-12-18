@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="it" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Film &amp; Serie · My Personal Cloud</title>
+    <link rel="icon" type="image/svg+xml" href="/_static/img/media.svg">
+    <link rel="manifest" href="/_static/manifest.webmanifest">
+    <meta name="theme-color" content="#160c24">
+    <link rel="apple-touch-icon" href="/_static/img/apple-touch-icon.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/_static/css/style.css">
+</head>
+<body class="media-page bg-[#0d0714] text-purple-50 min-h-screen font-sans relative overflow-x-hidden lg:overflow-hidden">
+
+    <!-- Header -->
+    <header class="bg-[#160c24]/95 backdrop-blur-md border-b border-purple-900/50 px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2.5 sticky top-0 z-20">
+        <div class="flex items-center space-x-2.5 min-w-0">
+            <a href="/" title="Torna al cloud" class="p-2 rounded-lg text-purple-200 hover:text-white hover:bg-purple-900/50 border border-transparent hover:border-purple-800/60 transition shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path></svg>
+            </a>
+            <img src="/_static/img/media.svg" alt="" class="w-8 h-8 object-contain shrink-0">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-purple-100">Film &amp; Serie</h1>
+        </div>
+        <div class="flex items-center space-x-2 shrink-0 ml-auto">
+            <div class="relative">
+                <span class="absolute inset-y-0 left-2.5 flex items-center text-purple-400/60 text-sm pointer-events-none">🔍</span>
+                <input id="searchInput" type="search" autocomplete="off" placeholder="Cerca un film o una serie..." oninput="onSearchInput()"
+                       class="bg-[#0a0510] border border-purple-800/60 focus:border-violet-500 focus:outline-none text-sm rounded-lg pl-8 pr-2 py-1.5 w-32 focus:w-44 sm:w-64 sm:focus:w-80 text-purple-100 placeholder-purple-400/40 transition-all">
+            </div>
+            <div id="appsSlot"></div>
+        </div>
+    </header>
+
+    <div class="flex flex-col lg:flex-row lg:h-[calc(100vh-61px)]">
+        <!-- Sezioni: barra laterale su PC, schede scorrevoli sul telefono -->
+        <aside class="lg:w-60 shrink-0 bg-[#130a1f]/90 lg:border-r border-b lg:border-b-0 border-purple-900/60 flex flex-col lg:h-full">
+            <nav id="sectionNav" class="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible p-2 cal-scroll" aria-label="Sezioni"></nav>
+            <p class="hidden lg:block mt-auto p-3 text-[10px] leading-snug text-purple-400/50">
+                Dati e immagini da <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer" class="underline hover:text-purple-200">TMDB</a>.
+                Questo prodotto usa l'API di TMDB ma non è approvato né certificato da TMDB.
+            </p>
+        </aside>
+
+        <main id="mainPane" class="flex-1 min-w-0 lg:h-full lg:overflow-y-auto cal-scroll">
+            <div id="tokenWarning" class="hidden m-3 sm:m-6 mb-0 sm:mb-0 text-sm bg-amber-950/40 border border-amber-700/50 text-amber-200 rounded-xl px-4 py-3">
+                Manca il token di TMDB: aggiungi <code class="bg-black/30 px-1 rounded">TMDB_TOKEN="..."</code> in <code class="bg-black/30 px-1 rounded">../segreti/.env</code> e riavvia il server.
+                Il registro funziona, ma ricerca, schede e uscite no.
+            </div>
+            <div id="sectionBody" class="max-w-6xl mx-auto p-3 sm:p-6"></div>
+            <p class="lg:hidden px-4 pb-6 text-[10px] leading-snug text-purple-400/50">
+                Dati e immagini da <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer" class="underline">TMDB</a>.
+                Questo prodotto usa l'API di TMDB ma non è approvato né certificato da TMDB.
+            </p>
+        </main>
+    </div>
+
+    <!-- Scheda di un titolo -->
+    <div id="detailModal" class="m-modal fixed inset-0 bg-black/80 backdrop-blur-xs hidden items-stretch sm:items-center justify-center z-50 sm:p-4" onclick="if (event.target === this) closeDetail()">
+        <div class="bg-[#160c24] sm:border border-purple-700/70 sm:rounded-2xl w-full max-w-3xl sm:max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+            <div id="detailBody" class="flex-1 overflow-y-auto cal-scroll"></div>
+        </div>
+    </div>
+
+    <!-- Tooltip dei grafici -->
+    <div id="mTooltip" class="w-tooltip" role="status" aria-live="polite"></div>
+
+    <script src="/_static/js/state.js"></script>
+    <script src="/_static/js/calendar.js"></script>
+    <script src="/_static/js/media-page.js"></script>
+    <script src="/_static/js/activity.js"></script>
+    <script src="/_static/js/apps.js"></script>
+    <script src="/_static/js/pwa.js"></script>
+</body>
+</html>

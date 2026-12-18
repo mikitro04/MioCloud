@@ -1,0 +1,284 @@
+/* Stili personalizzati (il resto della grafica usa le classi Tailwind nell'HTML) */
+
+/* Le card dei file non devono selezionare testo né aprire il menu di sistema al tocco prolungato */
+.file-card {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
+}
+
+/* Immagine di sfondo: fissa, centrata e leggermente trasparente sopra il colore di base.
+   'screen' rende invisibile il nero dell'immagine, così resta visibile solo la manta. */
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: url("/_static/img/background.jpg") center / contain no-repeat;
+    opacity: 0.18;
+    mix-blend-mode: screen;
+    pointer-events: none;
+}
+
+/* Stellina dei preferiti */
+.fav-star,
+.fav-star-inline {
+    object-fit: contain;
+    pointer-events: none;
+    user-select: none;
+    flex-shrink: 0;
+}
+
+/* Sulle card: in alto a destra */
+.fav-star {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    width: 1.4rem;
+    height: 1.4rem;
+}
+
+/* Nel menù laterale: accanto al nome */
+.fav-star-inline {
+    width: 1.1rem;
+    height: 1.1rem;
+    margin-left: 0.5rem;
+}
+
+/* Markdown formattato (note e anteprima dei file .md): Tailwind azzera gli stili dei titoli, liste ecc. */
+.md-body { color: #f3e8ff; font-size: 0.95rem; line-height: 1.7; overflow-wrap: anywhere; }
+.md-body > :first-child { margin-top: 0; }
+.md-body h1, .md-body h2, .md-body h3, .md-body h4, .md-body h5, .md-body h6 {
+    color: #faf5ff; font-weight: 700; line-height: 1.3; margin: 1.4em 0 0.6em;
+}
+.md-body h1 { font-size: 1.85em; padding-bottom: 0.3em; border-bottom: 1px solid rgba(147, 51, 234, 0.35); }
+.md-body h2 { font-size: 1.45em; padding-bottom: 0.25em; border-bottom: 1px solid rgba(147, 51, 234, 0.25); }
+.md-body h3 { font-size: 1.2em; }
+.md-body h4, .md-body h5, .md-body h6 { font-size: 1em; color: #d8b4fe; }
+.md-body p, .md-body ul, .md-body ol, .md-body blockquote, .md-body pre, .md-body .md-table { margin: 0 0 1em; }
+.md-body .md-math { margin: 0 0 1em; }
+.md-body .katex { font-size: 1.1em; }
+.md-body .katex-display { margin: 0.5em 0; padding: 0.25em 0; overflow-x: auto; overflow-y: hidden; }
+.md-body ul { list-style: disc; padding-left: 1.6em; }
+.md-body ol { list-style: decimal; padding-left: 1.6em; }
+.md-body li > ul, .md-body li > ol { margin: 0.25em 0 0; }
+.md-body ul ul { list-style: circle; }
+.md-body li.task { list-style: none; margin-left: -1.3em; }
+.md-body li.task input { accent-color: #8b5cf6; margin-right: 0.35em; vertical-align: middle; }
+.md-body a { color: #c4b5fd; text-decoration: underline; text-underline-offset: 2px; }
+.md-body a:hover { color: #ffffff; }
+.md-body strong { color: #ffffff; font-weight: 700; }
+.md-body em { font-style: italic; }
+.md-body del { opacity: 0.6; }
+.md-body code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88em;
+    background: rgba(88, 28, 135, 0.35); border: 1px solid rgba(147, 51, 234, 0.3);
+    padding: 0.1em 0.35em; border-radius: 0.3em;
+}
+.md-body pre {
+    background: #120a1c; border: 1px solid rgba(147, 51, 234, 0.3); border-radius: 0.6em;
+    padding: 0.9em 1em; overflow-x: auto;
+}
+.md-body pre code { background: none; border: 0; padding: 0; font-size: 0.85em; white-space: pre; }
+.md-body blockquote {
+    border-left: 3px solid #8b5cf6; padding: 0.2em 1em; color: #d8b4fe;
+    background: rgba(88, 28, 135, 0.15); border-radius: 0 0.4em 0.4em 0;
+}
+.md-body blockquote > :last-child { margin-bottom: 0; }
+.md-body hr { border: 0; border-top: 1px solid rgba(147, 51, 234, 0.4); margin: 1.5em 0; }
+.md-body img { max-width: 100%; border-radius: 0.5em; }
+.md-body .md-table { overflow-x: auto; }
+.md-body table { border-collapse: collapse; min-width: 50%; }
+.md-body th, .md-body td { border: 1px solid rgba(147, 51, 234, 0.35); padding: 0.4em 0.75em; }
+.md-body th { background: rgba(88, 28, 135, 0.35); font-weight: 600; }
+.md-body tr:nth-child(even) td { background: rgba(88, 28, 135, 0.12); }
+
+/* Nuvoletta delle app: compare dal pulsante in basso a destra, con la punta rivolta verso di esso */
+.apps-menu {
+    transform-origin: bottom right;
+    transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(6px) scale(0.95);
+}
+.apps-menu.open { opacity: 1; visibility: visible; transform: none; }
+.apps-menu.apps-menu-down { transform-origin: top right; transform: translateY(-6px) scale(0.95); }
+.apps-menu.apps-menu-down.open { transform: none; }
+.apps-menu.apps-menu-down::after { bottom: auto; top: -7px; right: 0.7rem; transform: rotate(225deg); }
+.apps-menu::after {
+    content: "";
+    position: absolute;
+    bottom: -7px;
+    right: 1.35rem;
+    width: 12px;
+    height: 12px;
+    background: inherit;
+    border-right: 1px solid rgba(126, 34, 206, 0.6);
+    border-bottom: 1px solid rgba(126, 34, 206, 0.6);
+    transform: rotate(45deg);
+}
+
+/* Icona del calendario con la data di oggi: il testo si adatta alla dimensione dell'icona */
+.cal-icon { position: relative; display: inline-block; container-type: inline-size; pointer-events: none; }
+.cal-icon-month, .cal-icon-day {
+    position: absolute; left: 0; right: 0; text-align: center; line-height: 1;
+    font-family: ui-sans-serif, system-ui, sans-serif; font-weight: 800;
+}
+/* Fascia viola in alto (circa 8%-29% dell'altezza) */
+.cal-icon-month { top: 15%; font-size: 17cqw; color: #fff; letter-spacing: 0.04em; text-shadow: 0 1px 1px rgba(46, 16, 101, 0.6); }
+/* Foglio chiaro sotto (circa 29%-100%) */
+.cal-icon-day { top: 40%; font-size: 46cqw; color: #3b0764; }
+
+/* Pagina del calendario */
+.cal-input {
+    width: 100%; background: #0a0510; border: 1px solid rgba(107, 33, 168, 0.7); border-radius: 0.5rem;
+    padding: 0.5rem 0.75rem; color: #f3e8ff; font-size: 0.875rem; color-scheme: dark;
+}
+.cal-input:focus { outline: none; border-color: #8b5cf6; }
+.cal-input::placeholder { color: rgba(192, 132, 252, 0.4); }
+.cal-scroll { scrollbar-width: thin; scrollbar-color: rgba(126, 34, 206, 0.5) transparent; }
+
+/* Barre degli eventi nella vista del mese: sotto il numero del giorno, una corsia ogni 18px */
+.cal-bars { top: 2.35rem; grid-auto-rows: 18px; }
+.cal-bar { height: 18px; line-height: 18px; white-space: nowrap; }
+.cal-day { min-height: 7.2rem; }
+@media (max-width: 639px) { .cal-day { min-height: 3.5rem; } }
+
+/* Tendine del calendario (filtri, risultati della ricerca) */
+.cal-pop {
+    transform-origin: top right;
+    transition: opacity 0.12s ease, transform 0.12s ease, visibility 0.12s;
+    opacity: 0; visibility: hidden; transform: translateY(-4px) scale(0.98);
+}
+.cal-pop.open { opacity: 1; visibility: visible; transform: none; }
+.cal-mark { background: rgba(139, 92, 246, 0.45); color: #fff; border-radius: 0.2em; padding: 0 0.1em; }
+
+/* Cassaforte aperta: la pagina diventa un'"app" a sé, con intestazione dedicata (classe sul body: app-vault) */
+.vault-only { display: none; }
+.app-vault .vault-only { display: flex; }
+.app-vault .explorer-only, .app-vault #appsLauncher { display: none !important; }
+.app-vault header {
+    background: linear-gradient(90deg, rgba(69, 38, 10, 0.55), rgba(22, 12, 36, 0.95) 45%);
+    border-bottom-color: rgba(245, 158, 11, 0.35);
+}
+.app-vault #breadcrumbs { border-left-color: rgba(245, 158, 11, 0.3); }
+
+/* Pagina delle note */
+.menu-item {
+    width: 100%; display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0.7rem;
+    border-radius: 0.5rem; color: #f3e8ff; text-align: left; transition: background 0.12s;
+}
+.menu-item:hover { background: rgba(88, 28, 135, 0.5); }
+.note-snippet {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    overflow-wrap: anywhere;
+}
+/* Telefono: o l'elenco o la nota aperta, non entrambi */
+@media (max-width: 1023px) {
+    body.note-open #listPane { display: none; }
+    body:not(.note-open) #editorPane { display: none; }
+}
+
+/* Pagina "Cose da fare" e attività nel calendario: casella colorata con il colore della lista (--c) */
+.todo-check {
+    width: 1.25rem; height: 1.25rem; border-radius: 0.4rem; border: 2px solid var(--c, #a78bfa);
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    transition: background-color 0.15s ease, transform 0.1s ease; cursor: pointer;
+}
+.todo-check:hover { background: color-mix(in srgb, var(--c, #a78bfa) 25%, transparent); }
+.todo-check:active { transform: scale(0.9); }
+.todo-check.done { background: var(--c, #a78bfa); }
+.todo-check.done::after {
+    content: ""; width: 0.6rem; height: 0.32rem; margin-top: -0.12rem;
+    border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg);
+}
+.todo-check.sm { width: 0.8rem; height: 0.8rem; border-radius: 0.22rem; border-width: 1.5px; }
+.todo-check.sm.done::after { width: 0.4rem; height: 0.2rem; margin-top: -0.08rem; border-width: 1.5px; }
+/* Sotto-attività: rientrate, con una linea guida a sinistra */
+.todo-children { margin-left: 1.15rem; padding-left: 0.4rem; border-left: 1px solid rgba(126, 34, 206, 0.35); }
+@media (max-width: 1023px) { body.todo-detail-open { overflow: hidden; } }
+
+/* --- Wallet (contabilità) --- */
+/* Colori dei grafici, verificati per il fondo scuro #160c24 (contrasto e daltonismo):
+   entrate = verde acqua, uscite = arancione, saldo = viola */
+.wallet-page {
+    --w-income: #00a888;
+    --w-expense: #e76624;
+    --w-line: #9887ef;
+    --w-surface: #160c24;
+    --w-grid: rgba(167, 139, 250, 0.12);
+    --w-axis: rgba(216, 180, 254, 0.55);
+    --w-empty: #3b2a52;
+}
+.w-card {
+    background: #160c24; border: 1px solid rgba(88, 28, 135, 0.55); border-radius: 1rem;
+    padding: 1rem; min-width: 0;
+}
+.w-card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; }
+.w-card-title { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: rgba(196, 181, 253, 0.75); }
+.w-donut { display: flex; align-items: center; gap: 1rem; min-height: 11rem; }
+.w-chip {
+    font-size: 0.75rem; padding: 0.2rem 0.55rem; border-radius: 0.5rem; color: rgba(233, 213, 255, 0.8);
+    border: 1px solid transparent; transition: background 0.15s, border-color 0.15s;
+}
+.w-chip:hover { background: rgba(88, 28, 135, 0.4); }
+.w-chip[aria-pressed="true"] { background: rgba(124, 58, 237, 0.3); border-color: rgba(139, 92, 246, 0.6); color: #fff; }
+.w-tooltip {
+    position: fixed; z-index: 60; pointer-events: none; opacity: 0; transition: opacity 0.1s;
+    background: #1f1033; border: 1px solid rgba(139, 92, 246, 0.6); border-radius: 0.6rem;
+    padding: 0.45rem 0.65rem; font-size: 0.75rem; color: #f3e8ff; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6);
+    white-space: nowrap;
+}
+.w-tooltip.show { opacity: 1; }
+.w-swatch { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 2px; flex-shrink: 0; }
+.w-chart text { fill: var(--w-axis); font-size: 11px; font-variant-numeric: tabular-nums; }
+/* Pulsanti Entrata / Uscita: colore pieno scuro dello stesso tono dei grafici, testo chiaro */
+.w-income-btn { background: #00795f; color: #fff; }
+.w-income-btn:hover { background: #008a6d; }
+.w-expense-btn { background: #b84a12; color: #fff; }
+.w-expense-btn:hover { background: #cf5518; }
+.w-kind { color: rgba(233, 213, 255, 0.7); }
+.w-kind:hover { background: rgba(88, 28, 135, 0.35); }
+.w-kind[aria-checked="true"].w-kind-in { background: #00795f; color: #fff; }
+.w-kind[aria-checked="true"].w-kind-out { background: #b84a12; color: #fff; }
+.w-tx-row { cursor: pointer; border-radius: 0.6rem; transition: background 0.12s; }
+.w-tx-row:hover { background: rgba(88, 28, 135, 0.22); }
+/* Selettore categorie: macrocategorie a fisarmonica, sottocategorie a riquadri (con spazio per l'immagine) */
+.w-macro { width: 100%; display: flex; align-items: center; gap: 0.6rem; padding: 0.65rem 0.75rem; border-radius: 0.75rem; color: #f3e8ff; text-align: left; transition: background 0.12s; }
+.w-macro[aria-expanded="true"] { background: rgba(88, 28, 135, 0.35); }
+.w-macro .w-chevron { margin-left: auto; transition: transform 0.15s; color: rgba(196, 181, 253, 0.7); }
+.w-macro[aria-expanded="true"] .w-chevron { transform: rotate(180deg); }
+.w-macro.w-has-choice { box-shadow: inset 3px 0 0 #8b5cf6; }
+.w-subs { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr)); gap: 0.4rem; padding: 0.35rem 0.4rem 0.75rem; }
+.w-sub { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; padding: 0.6rem 0.25rem 0.5rem; border-radius: 0.75rem; border: 1px solid transparent; color: #ede9fe; font-size: 0.72rem; line-height: 1.15; text-align: center; transition: background 0.12s, border-color 0.12s; }
+.w-sub[aria-checked="true"] { background: rgba(124, 58, 237, 0.28); border-color: rgba(139, 92, 246, 0.8); }
+/* Effetto al passaggio solo con un vero mouse: sul telefono resterebbe "attaccato" dopo il tocco */
+@media (hover: hover) {
+    .w-macro:hover { background: rgba(88, 28, 135, 0.3); }
+    .w-sub:hover { background: rgba(88, 28, 135, 0.35); }
+}
+.w-cat-icon { width: 2.6rem; height: 2.6rem; border-radius: 0.8rem; display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden; background: #0d0714; border: 1px solid rgba(107, 33, 168, 0.6); font-weight: 700; font-size: 1rem; color: #c4b5fd; }
+.w-cat-icon img { width: 100%; height: 100%; object-fit: contain; }
+.w-cat-icon.w-small { width: 1.9rem; height: 1.9rem; border-radius: 0.6rem; font-size: 0.8rem; }
+/* Righe delle transazioni: linea colorata a sinistra (entrata/uscita) e icona della categoria */
+.w-cat-icon.w-row { width: 2.25rem; height: 2.25rem; border-radius: 0.7rem; font-size: 0.85rem; padding: 0.2rem; }
+.w-tx-bar { align-self: stretch; width: 4px; border-radius: 2px; flex-shrink: 0; margin: 0.15rem 0; }
+.w-tx-bar.w-in { background: var(--w-income); }
+.w-tx-bar.w-out { background: var(--w-expense); }
+
+/* Visualizzatore 3D */
+.v3d-btn { font-size: 0.75rem; padding: 0.3rem 0.65rem; border-radius: 0.5rem; color: #ede9fe; background: rgba(22, 12, 36, 0.85); border: 1px solid rgba(107, 33, 168, 0.7); transition: background 0.12s, border-color 0.12s; }
+.v3d-btn:hover { border-color: #8b5cf6; }
+.v3d-btn.v3d-on { background: rgba(124, 58, 237, 0.45); border-color: #8b5cf6; }
+
+/* Film & Serie: stesse carte e grafici del Wallet */
+.media-page {
+    --m-bar: #9887ef;
+    --w-grid: rgba(167, 139, 250, 0.12);
+    --w-axis: rgba(216, 180, 254, 0.55);
+}
+.m-card:focus-visible { outline: 2px solid #8b5cf6; outline-offset: 3px; border-radius: 0.75rem; }
+.w-chip[aria-checked="true"] { background: rgba(124, 58, 237, 0.3); border-color: rgba(139, 92, 246, 0.6); color: #fff; }
+.m-hit { cursor: pointer; }
+.m-hit:hover { fill: rgba(167, 139, 250, 0.08); }

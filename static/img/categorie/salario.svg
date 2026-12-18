@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="48" height="48">
+<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="22" y2="22"><stop offset="0" stop-color="#c4b5fd"/><stop offset=".55" stop-color="#a855f7"/><stop offset="1" stop-color="#e879f9"/></linearGradient></defs>
+<style>*{fill:none;stroke:url(#g);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.F{fill:url(#g);fill-opacity:.22}</style>
+<title>Salario</title>
+<rect class="F" x="2.5" y="6" width="19" height="12" rx="1.6"/><circle cx="12" cy="12" r="2.8"/><path d="M5.5 9v.01M18.5 15v.01"/>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="48" height="48">
+<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="22" y2="22"><stop offset="0" stop-color="#c4b5fd"/><stop offset=".55" stop-color="#a855f7"/><stop offset="1" stop-color="#e879f9"/></linearGradient></defs>
+<style>*{fill:none;stroke:url(#g);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.F{fill:url(#g);fill-opacity:.22}</style>
+<title>Alloggio/Hotel</title>
+<path d="M3 19.5V6M3 15.5h18v4M21 15.5V12a2.5 2.5 0 0 0-2.5-2.5H11v6"/><rect class="F" x="5" y="10.5" width="4.5" height="3.2" rx="1.6"/>
+</svg>

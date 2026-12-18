@@ -1,0 +1,18 @@
+{
+    "name": "My Personal Cloud",
+    "short_name": "My Cloud",
+    "description": "Il tuo cloud personale",
+    "lang": "it",
+    "id": "/",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "orientation": "any",
+    "background_color": "#0d0714",
+    "theme_color": "#160c24",
+    "icons": [
+        { "src": "/_static/img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "/_static/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "/_static/img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    ]
+}

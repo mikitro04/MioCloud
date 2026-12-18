@@ -1,0 +1,51 @@
+# ── Segreti: non devono MAI finire nel repository ──
+.env
+.env.*
+!.env.example
+.session_secret
+.temp_tokens.json
+segreti/
+*.jks
+*.keystore
+keystore.properties
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+id_rsa*
+id_ed25519*
+.cloudflared/
+cert.pem
+credentials*.json
+
+# ── Dati personali generati da cloud.py ──
+.activity_log.jsonl*
+*.log
+.favorites.json
+.vault/
+.notes/
+.calendar/
+.todo/
+.wallet/
+.media/
+.thumbs/
+
+# ── File degli utenti e temporanei ──
+File Condivisi/
+tmp/
+tmp2/
+*.bundle
+*.bak
+*.swp
+*~
+
+# ── Python ──
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# ── Sistema ──
+.DS_Store
+Thumbs.db
